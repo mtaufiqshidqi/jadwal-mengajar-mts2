@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aplikasi Jadwal Pembelajaran Otomatis (Anti-Bentrok, KO Menempel &amp; Rata JP/5) - MTsN 2 Batang Hari</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --primary: #1e4d3b;
+    --danger: #dc2626;
+    --danger-bg: #fee2e2;
+    --border: #cbd5e1;
+    --text: #1e293b;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font-size: 13px; }
+
+  [contenteditable="true"] { outline: none; border-radius: 3px; transition: background 0.15s, box-shadow 0.15s; cursor: text; }
+  [contenteditable="true"]:hover { background: rgba(254, 240, 138, 0.35); box-shadow: 0 0 0 1px dashed #ca8a04; }
+  [contenteditable="true"]:focus { background: #fef9c3; color: #000 !important; box-shadow: 0 0 0 2px #2563eb; }
+
+  .header-bar {
+    background: var(--primary); color: #fff; padding: 14px 20px; border-radius: 10px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 14px;
+  }
+  .header-bar h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+  .header-bar p { margin: 2px 0 0; font-size: 12px; opacity: 0.92; }
+  .controls { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  button, select {
+    padding: 7px 11px; border-radius: 6px; border: 1px solid var(--border);
+    font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-primary { background: #10b981; color: #fff; border-color: #059669; }
+  .btn-primary:hover { background: #059669; }
+  .btn-balance { background: #0d9488; color: #fff; border-color: #0f766e; }
+  .btn-balance:hover { background: #0f766e; }
+  .btn-import { background: #7c3aed; color: #fff; border-color: #6d28d9; }
+  .btn-fix { background: #2563eb; color: #fff; border-color: #1d4ed8; }
+  .btn-warn { background: #f59e0b; color: #fff; border-color: #d97706; }
+  .btn-ko { background: #ca8a04; color: #fff; border-color: #a16207; }
+  .btn-info { background: #0ea5e9; color: #fff; border-color: #0284c7; }
+  .btn-stat { background: #334155; color: #fff; border-color: #1e293b; }
+  .btn-secondary { background: #fff; color: #1e293b; }
+  .btn-secondary.active-mode { background: #dbeafe; border-color: #2563eb; color: #1e40af; }
+
+  .status-bar {
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap;
+    justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .badge { padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+  .badge-ok { background: #dcfce7; color: #166534; }
+  .badge-err { background: #fee2e2; color: #991b1b; }
+  .badge-warn { background: #fef3c7; color: #92400e; }
+
+  .unplaced-panel {
+    background: #fffbeb; border: 2px solid #f59e0b; border-radius: 10px;
+    padding: 12px 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.12);
+  }
+  .unplaced-panel.all-clear { background: #f0fdf4; border-color: #22c55e; }
+  .unplaced-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .unplaced-header h3 { margin: 0; font-size: 13.5px; color: #92400e; }
+  .unplaced-panel.all-clear .unplaced-header h3 { color: #166534; }
+  .unplaced-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 180px; overflow-y: auto; padding-top: 4px; }
+  .unplaced-chip {
+    background: #fff; border: 1px solid #d97706; border-radius: 8px; padding: 6px 10px;
+    font-size: 11px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  .unplaced-chip.active-place { background: #2563eb; color: #fff; border-color: #1d4ed8; }
+  .unplaced-chip .chip-cls { font-weight: 800; background: #fde68a; color: #78350f; padding: 1px 5px; border-radius: 4px; }
+  .unplaced-chip .chip-jp { font-weight: 700; color: #dc2626; }
+
+  .monitor-panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+  }
+  .monitor-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .monitor-top h2 { margin: 0; font-size: 14px; color: var(--primary); }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .kpi-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; }
+  .kpi-label { font-size: 11px; color: #475569; font-weight: 600; }
+  .kpi-val { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+  .kpi-sub { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+  .monitor-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 12px; }
+  @media (max-width: 1150px) { .monitor-grid { grid-template-columns: 1fr; } }
+  .monitor-box { border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #fff; }
+  .monitor-box-title { background: #e2e8f0; color: #0f172a; font-weight: 800; font-size: 11.5px; padding: 6px 10px; display: flex; justify-content: space-between; }
+  .monitor-scroll { max-height: 240px; overflow: auto; }
+  table.mon-table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
+  table.mon-table th, table.mon-table td { border: 1px solid #cbd5e1; padding: 4px 6px; white-space: nowrap; }
+  table.mon-table th { background: #f1f5f9; position: sticky; top: 0; z-index: 1; }
+  table.mon-table td.left { text-align: left; }
+  .diff-ok { color: #166534; font-weight: 700; background: #dcfce7; }
+  .diff-over { color: #991b1b; font-weight: 700; background: #fee2e2; }
+  .diff-under { color: #92400e; font-weight: 700; background: #fef3c7; }
+
+  /* ===== ADD-ON: TEMPLATE EKSEKUSI LANGSUNG (TANPA MENGUBAH APLIKASI ASLI) ===== */
+  .tpl-addon-panel {
+    background: var(--card); border: 2px solid #0f766e; border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 3px 10px rgba(15,118,110,0.08);
+  }
+  .tpl-addon-header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;
+  }
+  .tpl-addon-header h2 { margin: 0; font-size: 14px; color: #0f766e; }
+  .tpl-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tpl-tab-btn { padding: 6px 12px; border-radius: 6px; border: 1px solid #0f766e; background: #fff; color: #0f766e; font-weight: 700; font-size: 11.5px; }
+  .tpl-tab-btn.active { background: #0f766e; color: #fff; }
+  .tpl-toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px;
+  }
+  .tpl-toolbar-left, .tpl-toolbar-right { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tpl-table-wrap { max-height: 360px; overflow: auto; border: 1px solid #cbd5e1; border-radius: 8px; }
+  table.tpl-grid { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; background: #fff; }
+  table.tpl-grid th, table.tpl-grid td { border: 1px solid #cbd5e1; padding: 4px; white-space: nowrap; }
+  table.tpl-grid th { background: #e2e8f0; position: sticky; top: 0; z-index: 2; }
+  table.tpl-grid tfoot td { background: #e2e8f0; font-weight: 800; color: #0f172a; position: sticky; bottom: 0; z-index: 2; }
+  table.tpl-grid td.left { text-align: left; padding: 4px 8px; }
+  .step-box { display: inline-flex; align-items: center; gap: 2px; }
+  .step-btn {
+    width: 19px; height: 22px; padding: 0; border-radius: 4px; border: 1px solid #94a3b8;
+    background: #f1f5f9; color: #0f172a; font-weight: 800; font-size: 12px; line-height: 1;
+  }
+  .step-btn:hover { background: #cbd5e1; }
+  .step-inp {
+    width: 34px; height: 22px; text-align: center; border: 1px solid #94a3b8; border-radius: 4px;
+    font-size: 11px; font-weight: 700; padding: 0;
+  }
+  .step-inp.has-val { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+  .step-inp.ko-val { background: #fef9c3; border-color: #ca8a04; color: #854d0e; }
+
+  .print-area { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .print-header { text-align: center; margin-bottom: 12px; border-bottom: 2px solid #1e293b; padding-bottom: 8px; }
+  .print-header h2 { margin: 0; font-size: 16px; text-transform: uppercase; }
+  .print-header p { margin: 2px 0 0; font-size: 13px; font-weight: 700; }
+  .layout { display: grid; grid-template-columns: 1fr 290px; gap: 14px; align-items: start; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+  .card { overflow-x: auto; }
+
+  table.jadwal { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; background: #fff; }
+  table.jadwal th, table.jadwal td { border: 1px solid #334155; padding: 3px 4px; vertical-align: middle; }
+  table.jadwal th { background: #e2e8f0; font-weight: 700; text-transform: uppercase; }
+  .hari-cell { font-weight: 800; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 2px; font-size: 12px; width: 24px; }
+  .hari-SENIN { background: #ef4444; color: #fff; }
+  .hari-SELASA { background: #facc15; color: #000; }
+  .hari-RABU { background: #60a5fa; color: #000; }
+  .hari-KAMIS { background: #a3e635; color: #000; }
+  .hari-JUMAT { background: #bef264; color: #000; }
+  .kegiatan-row td { background: #f1f5f9; font-weight: 700; letter-spacing: 1px; font-size: 10.5px; color: #0f172a; }
+  .slot-cell { cursor: pointer; min-width: 46px; font-weight: 600; user-select: none; }
+  .slot-cell:hover { background: #e0f2fe; }
+  .slot-cell.conflict { background: var(--danger-bg) !important; color: #991b1b; font-weight: 800; outline: 2px solid var(--danger); }
+  .slot-cell.highlighted { background: #fca5a5 !important; color: #7f1d1d; font-weight: 800; }
+  .slot-cell.swap-selected { background: #93c5fd !important; color: #1e3a8a; font-weight: 800; outline: 2px solid #2563eb; }
+  .slot-cell.target-suggest { background: #bbf7d0 !important; outline: 2px dashed #16a34a; color: #14532d; }
+  .slot-cell.empty { color: #cbd5e1; font-style: italic; font-weight: 400; background: #fff1f2; }
+  .slot-cell.ko-cell { background: #fef9c3; color: #854d0e; font-weight: 700; }
+
+  .side-title { font-weight: 800; font-size: 12px; text-align: center; background: #e2e8f0; border: 1px solid #334155; padding: 4px; margin-top: 8px; }
+  .side-title:first-child { margin-top: 0; }
+  table.legend { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  table.legend td { border: 1px solid #475569; padding: 2px 5px; }
+  table.legend td:first-child { font-weight: 700; text-align: center; width: 32px; background: #f8fafc; }
+  table.legend tr.teacher-row { cursor: pointer; }
+  table.legend tr.teacher-row.active { background: #fca5a5; font-weight: 700; }
+  .notes-box { font-size: 10.5px; font-style: italic; margin-top: 10px; line-height: 1.4; padding: 6px; border: 1px dashed #64748b; background: #f8fafc; }
+
+  .signature-section { display: flex; justify-content: space-between; margin-top: 24px; padding: 0 30px; font-size: 13px; line-height: 1.5; font-weight: 700; page-break-inside: avoid; }
+  .sig-box { width: 300px; text-align: left; }
+  .sig-space { height: 60px; }
+
+  #teacherPrintArea { display: none; }
+  .teacher-guide-page { background: #fff; padding: 12px 16px; page-break-after: always; break-after: page; }
+  .teacher-guide-page:last-child { page-break-after: auto; break-after: auto; }
+  .tg-header { text-align: center; border-bottom: 2px solid #1e293b; padding-bottom: 6px; margin-bottom: 10px; }
+  .tg-header h2 { margin: 0; font-size: 15px; text-transform: uppercase; }
+  .tg-header p { margin: 2px 0 0; font-size: 12px; font-weight: 700; }
+  .tg-meta { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; background: #f1f5f9; padding: 6px 10px; border: 1px solid #334155; margin-bottom: 8px; }
+  table.tg-table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
+  table.tg-table th, table.tg-table td { border: 1px solid #334155; padding: 5px 6px; }
+  table.tg-table th { background: #e2e8f0; text-transform: uppercase; }
+  .tg-empty { color: #94a3b8; }
+  .tg-filled { background: #dcfce7; font-weight: 700; color: #166534; }
+
+  .toast { display: none; position: fixed; bottom: 20px; right: 20px; background: #1e293b; color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 12px; font-weight: 600; z-index: 1000; }
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.5); justify-content: center; align-items: center; z-index: 999; }
+  .modal { background: #fff; padding: 18px; border-radius: 10px; width: 380px; max-width: 92vw; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+  .modal-lg { width: 980px; max-width: 96vw; max-height: 88vh; display: flex; flex-direction: column; }
+  .modal-scroll { overflow-y: auto; max-height: 62vh; border: 1px solid #cbd5e1; border-radius: 6px; margin-top: 10px; }
+  table.stat-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.stat-table th, table.stat-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: center; }
+  table.stat-table th { background: #e2e8f0; color: #0f172a; position: sticky; top: 0; z-index: 1; }
+  table.stat-table td.left { text-align: left; }
+  .modal h3 { margin: 0 0 10px; font-size: 15px; color: var(--primary); }
+  .modal label { display: block; font-size: 11px; font-weight: 700; margin: 8px 0 4px; }
+  .modal select, .modal input { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .audit-list { margin: 8px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }
+  .ko-quick-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fefce8; border: 1px solid #fde047; padding: 8px 10px; border-radius: 6px; }
+
+  @page { size: landscape; margin: 8mm; }
+  @media print {
+    body { padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .header-bar, .status-bar, .unplaced-panel, .monitor-panel, .tpl-addon-panel, .toast, .modal-backdrop { display: none !important; }
+    .print-area { border: none; box-shadow: none; padding: 0; }
+    .layout { grid-template-columns: 1fr 220px; gap: 6px; }
+    table.jadwal { font-size: 8.5px; }
+    table.legend { font-size: 8px; }
+    body.print-teacher-mode .print-area { display: none !important; }
+    body.print-teacher-mode #teacherPrintArea { display: block !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header-bar">
+  <div>
+    <h1 contenteditable="true">APLIKASI JADWAL PEMBELAJARAN OTOMATIS</h1>
+    <p><span class="sync-sekolah" contenteditable="true">MTsN 2 Batang Hari</span> • TA <span class="sync-ta" contenteditable="true">2026/2027</span> • Anti-Bentrok • KO Menempel • Rata Harian (Mapel ÷ 5)</p>
+  </div>
+  <div class="controls">
+    <button class="btn-info" onclick="openSettingsModal()">⚙️ Identitas</button>
+    <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelImport(event)">
+    <button class="btn-import" onclick="document.getElementById('excelFileInput').click()">📤 Impor Excel</button>
+    <button class="btn-secondary" onclick="downloadTemplateExcel()">📄 Template</button>
+    <button class="btn-primary" onclick="autoGenerateSchedule(true)">⚡ Generate Anti-Bentrok</button>
+    <button class="btn-balance" onclick="balanceTeachersToFiveDays()">⚖️ Ratakan Jadwal (JP/5)</button>
+    <button class="btn-ko" onclick="alignKOToTeachers()">🔗 Rapikan KO (Jam 2/3)</button>
+    <button class="btn-warn" onclick="openAuditModal()">🩺 Audit Jadwal</button>
+    <button class="btn-stat" onclick="openMonitorModal()">🖥️ Monitor Penuh</button>
+    <button class="btn-ko" onclick="openKOModal()">🎯 Atur KO</button>
+    <button class="btn-stat" onclick="openTeacherSummaryModal()">👨‍🏫 Rekap Rata JP/5</button>
+    <button class="btn-fix" onclick="autoFixConflicts()">🛠️ Koreksi Bentrok</button>
+    <button class="btn-secondary" id="btnSwapMode" onclick="toggleSwapMode()">🔄 Mode Tukar</button>
+    <button class="btn-secondary" onclick="exportBackupJSON()">💾 Backup JSON</button>
+    <input type="file" id="jsonFileInput" accept=".json" style="display:none" onchange="importBackupJSON(event)">
+    <button class="btn-secondary" onclick="document.getElementById('jsonFileInput').click()">📂 Restore JSON</button>
+    <button class="btn-warn" onclick="resetDefaultDraft()">↩️ Reset Default</button>
+    <button class="btn-secondary" onclick="exportToExcel()">📥 Export .XLSX</button>
+    <button class="btn-primary" style="background:#dc2626;border-color:#b91c1c;" onclick="printPDF()">🖨️ PDF Jadwal</button>
+    <button class="btn-primary" style="background:#0f766e;border-color:#115e59;" onclick="printSingleTeacher()">🧑‍🏫 PDF Guru</button>
+    <button class="btn-primary" style="background:#4338ca;border-color:#3730a3;" onclick="printAllTeachers()">📚 PDF Semua</button>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+    <div>
+      <strong>Sorot Guru:</strong>
+      <select id="highlightTeacher" onchange="setHighlight(this.value)"><option value="">-- Semua Guru --</option></select>
+    </div>
+    <label style="display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; cursor:pointer;">
+      <input type="checkbox" id="fillEmptyWithKO" checked onchange="saveDraftToLocal()">
+      Tempelkan <strong>KO-Guru</strong> di jam ke-2 / ke-3 guru (maks 4 JP/kelas)
+    </label>
+    <label style="display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; cursor:pointer;">
+      <input type="checkbox" id="enableBalanceFiveDays" checked onchange="saveDraftToLocal()">
+      Target rata harian: <strong>Mapel ÷ 5</strong>
+    </label>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <div id="balanceBadge" class="badge badge-ok" style="cursor:pointer;" onclick="openTeacherSummaryModal()">⚖️ Rata JP/5: Memeriksa...</div>
+    <div id="auditBadge" class="badge badge-ok" style="cursor:pointer;" onclick="openAuditModal()">🩺 Audit: Memeriksa...</div>
+    <div id="koQuotaBadge" class="badge badge-ok">✔ KO ≤ 4 JP/kelas</div>
+    <div id="dailyCapBadge" class="badge badge-ok">✔ Semua guru ≤ 3 JP/hari</div>
+    <div id="conflictBadge" class="badge badge-ok">✔ Belum ada bentrok</div>
+  </div>
+</div>
+
+<!-- ===== ADD-ON: TEMPLATE MATA PELAJARAN & KO PER GURU (EKSEKUSI LANGSUNG) ===== -->
+<div class="tpl-addon-panel" id="templateAddonPanel">
+  <div class="tpl-addon-header">
+    <h2>🧩 Template Eksekusi Langsung: Mata Pelajaran &amp; KO Setiap Guru</h2>
+    <div class="tpl-tabs">
+      <button type="button" class="tpl-tab-btn active" id="tabMapelTpl" onclick="switchTplTab('mapel')">📚 Template Mapel per Guru</button>
+      <button type="button" class="tpl-tab-btn" id="tabKoTpl" onclick="switchTplTab('ko')">🎯 Template KO per Guru</button>
+      <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:11px;" onclick="toggleTplPanel()" id="btnToggleTplPanel">Sembunyikan</button>
+    </div>
+  </div>
+
+  <div id="tplBody">
+    <div class="tpl-toolbar">
+      <div class="tpl-toolbar-left">
+        <label style="display:flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="tplAutoSync" checked> Auto-Eksekusi ke Jadwal saat +/-
+        </label>
+        <select id="tplFilterGuru" onchange="renderTemplateAddon()" style="padding:5px 8px; font-size:11px;">
+          <option value="">-- Semua Guru --</option>
+        </select>
+        <span id="tplAddMapelControls" style="display:inline-flex; gap:5px; align-items:center;">
+          <select id="newTplGuru" style="padding:5px 8px; font-size:11px;"></select>
+          <select id="newTplMapel" style="padding:5px 8px; font-size:11px;"></select>
+          <button type="button" class="btn-secondary" style="padding:5px 9px; font-size:11px;" onclick="addTeacherMapelRow()">+ Baris Mapel Guru</button>
+        </span>
+      </div>
+      <div class="tpl-toolbar-right">
+        <button type="button" class="btn-primary" style="padding:6px 11px; font-size:11px;" onclick="executeMapelTemplateNow()">▶️ Eksekusi Mapel ke Jadwal</button>
+        <button type="button" class="btn-ko" style="padding:6px 11px; font-size:11px;" onclick="executeKOTemplateNow()">🔗 Eksekusi KO ke Jadwal</button>
+        <button type="button" class="btn-balance" style="padding:6px 11px; font-size:11px;" onclick="executeBothTemplatesAndBalance()">⚡ Eksekusi Semua + Rata JP/5</button>
+      </div>
+    </div>
+
+    <div id="tplMapelView" class="tpl-table-wrap">
+      <table class="tpl-grid">
+        <thead>
+          <tr>
+            <th>Guru</th><th class="left">Nama Guru</th><th>Mapel</th><th>Total JP</th><th>Jml KO Guru</th>
+            <th>VII A</th><th>VII B</th><th>VII C</th><th>VII D</th>
+            <th>VIII A</th><th>VIII B</th><th>VIII C</th><th>VIII D</th>
+            <th>IX A</th><th>IX B</th><th>IX C</th><th>IX D</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tplMapelBody"></tbody>
+        <tfoot id="tplMapelFoot"></tfoot>
+      </table>
+    </div>
+
+    <div id="tplKoView" class="tpl-table-wrap" style="display:none;">
+      <table class="tpl-grid">
+        <thead>
+          <tr>
+            <th>Guru</th><th class="left">Nama Guru</th><th>Total KO</th><th>Jml JP Mapel Guru</th>
+            <th>VII A</th><th>VII B</th><th>VII C</th><th>VII D</th>
+            <th>VIII A</th><th>VIII B</th><th>VIII C</th><th>VIII D</th>
+            <th>IX A</th><th>IX B</th><th>IX C</th><th>IX D</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tplKoBody"></tbody>
+        <tfoot id="tplKoFoot"></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="unplaced-panel all-clear" id="unplacedPanel">
+  <div class="unplaced-header">
+    <h3 id="unplacedTitle">✅ Semua Jadwal &amp; KO Sudah Masuk (0 Antrean)</h3>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button class="btn-primary" style="padding:4px 9px; font-size:11px;" id="btnAutoPlaceQueue" onclick="tryAutoPlaceUnplaced()">🚀 Coba Masukkan Otomatis</button>
+      <button class="btn-secondary" style="padding:4px 9px; font-size:11px; display:none;" id="btnCancelPick" onclick="cancelUnplacedPick()">✖ Batal Pilih</button>
+    </div>
+  </div>
+  <div id="unplacedHint" style="font-size:11px; color:#475569; margin-bottom:4px;">
+    Jika ada jadwal yang belum masuk karena bentrok, klik kartunya di bawah ini lalu klik slot berwarna <strong>hijau putus-putus</strong> pada tabel jadwal.
+  </div>
+  <div class="unplaced-list" id="unplacedList"></div>
+</div>
+
+<div class="monitor-panel" id="monitorPanel">
+  <div class="monitor-top">
+    <h2>🖥️ Layar Monitor: Jam Keseluruhan Kelas &amp; Jam Setiap Pelajaran</h2>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-secondary" style="padding:5px 10px; font-size:11px;" onclick="toggleMonitorPanel()" id="btnToggleMonitor">Sembunyikan Monitor</button>
+      <button class="btn-stat" style="padding:5px 10px; font-size:11px;" onclick="openMonitorModal()">🔍 Layar Penuh</button>
+    </div>
+  </div>
+  <div class="kpi-row" id="monitorKPIs"></div>
+  <div class="monitor-grid" id="monitorContent">
+    <div class="monitor-box">
+      <div class="monitor-box-title"><span>🏫 Jam Keseluruhan Setiap Kelas</span><span>Target vs Terjadwal</span></div>
+      <div class="monitor-scroll">
+        <table class="mon-table">
+          <thead><tr><th>Kelas</th><th>Mapel</th><th>KO</th><th>Total</th><th>Target</th><th>Selisih</th></tr></thead>
+          <tbody id="classMonitorBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="monitor-box">
+      <div class="monitor-box-title"><span>📚 Jam Setiap Mata Pelajaran</span><span>Total &amp; Sebaran Kelas</span></div>
+      <div class="monitor-scroll">
+        <table class="mon-table">
+          <thead><tr><th>Kode</th><th class="left">Mata Pelajaran</th><th>Jadwal</th><th>Target</th><th>Selisih</th><th class="left">Rincian Kelas</th></tr></thead>
+          <tbody id="subjectMonitorBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="print-area">
+  <div class="print-header">
+    <h2 contenteditable="true">JADWAL PEMBELAJARAN <span class="sync-sekolah-upper">MTS NEGERI 2 BATANG HARI</span></h2>
+    <p contenteditable="true">TAHUN AJARAN <span class="sync-ta">2026/2027</span></p>
+  </div>
+  <div class="layout">
+    <div class="card">
+      <table class="jadwal" id="jadwalTable">
+        <thead>
+          <tr>
+            <th rowspan="2" style="width:26px;">HARI</th>
+            <th rowspan="2" style="width:32px;">JAM<br>KE</th>
+            <th rowspan="2" style="width:74px;">WAKTU</th>
+            <th colspan="4">KELAS VII</th>
+            <th colspan="4">KELAS VIII</th>
+            <th colspan="4">KELAS IX</th>
+          </tr>
+          <tr>
+            <th>A</th><th>B</th><th>C</th><th>D</th>
+            <th>A</th><th>B</th><th>C</th><th>D</th>
+            <th>A</th><th>B</th><th>C</th><th>D</th>
+          </tr>
+        </thead>
+        <tbody id="jadwalBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="side-title">KODE MATA PELAJARAN</div>
+      <table class="legend" id="mapelLegend"></table>
+      <table class="legend" style="margin-top:6px;"><tr><td>KO</td><td><strong>KOKURIKULER G7KAIH</strong></td></tr></table>
+      <div class="side-title">KODE NAMA GURU (Klik untuk Sorot)</div>
+      <table class="legend" id="guruLegend"></table>
+      <div class="notes-box" contenteditable="true">
+        1. Rumus pemerataan harian guru: <strong>Total Mapel ÷ 5</strong> (dibulatkan hampir rata ke 5 hari kerja, dengan batas maksimal sesuai aturan sekolah).<br>
+        2. Kokurikuler G7KAIH (KO-KODE) otomatis menempel di jam ke-2 atau jam ke-3 mata pelajaran guru bersangkutan (maksimal 4 JP/kelas).<br>
+        3. Yasin/tahlil, upacara, sholat dzuhur, dan ekskul dikoordinir sesuai penanggung jawab.
+      </div>
+    </div>
+  </div>
+  <div class="signature-section">
+    <div class="sig-box">
+      <div>Mengetahui</div>
+      <div>Kepala <span class="sync-sekolah">MTs Negeri 2 Batang Hari</span></div>
+      <div class="sig-space"></div>
+      <div>Fatmawati, S.Ag. M.Pd</div>
+      <div>NIP.19711211 199302 2 001</div>
+    </div>
+    <div class="sig-box">
+      <div><span id="sigPlace" contenteditable="true">Pasar Terusan</span>, <span id="sigDate" contenteditable="true">13 Juli 2026</span></div>
+      <div>Waka Bidang Kurikulum,</div>
+      <div class="sig-space"></div>
+      <div>Fauziah, S.Pd.I</div>
+      <div>NIP.19780715 200701 2 024</div>
+    </div>
+  </div>
+</div>
+
+<div id="teacherPrintArea"></div>
+<div class="toast" id="toastMsg"></div>
+
+<!-- Modals -->
+<div class="modal-backdrop" id="auditModal">
+  <div class="modal modal-lg">
+    <h3>🩺 Hasil Audit Otomatis Jadwal</h3>
+    <div id="auditSummary" style="font-weight:700; font-size:13px;"></div>
+    <div class="modal-scroll" style="padding:10px;"><ul class="audit-list" id="auditList"></ul></div>
+    <div class="modal-actions" style="justify-content:space-between;">
+      <button class="btn-fix" onclick="closeAuditModal(); autoFixConflicts();">🛠️ Jalankan Koreksi Bentrok</button>
+      <button class="btn-secondary" onclick="closeAuditModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="monitorModal">
+  <div class="modal modal-lg">
+    <h3>🖥️ Monitor Penuh: Jam Keseluruhan Kelas &amp; Jam Setiap Pelajaran</h3>
+    <div class="modal-scroll">
+      <table class="stat-table">
+        <thead>
+          <tr>
+            <th>MAPEL</th><th class="left">NAMA MATA PELAJARAN</th>
+            <th>VII A</th><th>VII B</th><th>VII C</th><th>VII D</th>
+            <th>VIII A</th><th>VIII B</th><th>VIII C</th><th>VIII D</th>
+            <th>IX A</th><th>IX B</th><th>IX C</th><th>IX D</th>
+            <th>TOTAL</th><th>TARGET</th>
+          </tr>
+        </thead>
+        <tbody id="monitorMatrixBody"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions"><button class="btn-secondary" onclick="closeMonitorModal()">Tutup</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="teacherSummaryModal">
+  <div class="modal modal-lg">
+    <h3>👨‍🏫 Rekap Pemerataan Jam Guru (Rumus: Jumlah Mapel ÷ 5)</h3>
+    <p id="teacherSummaryMeta" style="margin:0 0 8px; font-size:12px; color:#475569;"></p>
+    <div class="modal-scroll">
+      <table class="stat-table">
+        <thead>
+          <tr>
+            <th>KODE</th><th class="left">NAMA GURU</th>
+            <th>MAPEL</th><th>KO</th><th>RATA/HARI (÷5)</th>
+            <th>SEN</th><th>SEL</th><th>RAB</th><th>KAM</th><th>JUM</th>
+            <th>DEV (MAX-MIN)</th>
+          </tr>
+        </thead>
+        <tbody id="teacherSummaryBody"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions" style="justify-content:space-between;">
+      <button class="btn-balance" onclick="closeTeacherSummaryModal(); balanceTeachersToFiveDays();">⚖️ Ratakan Ulang Sekarang</button>
+      <button class="btn-secondary" onclick="closeTeacherSummaryModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="koModal">
+  <div class="modal modal-lg">
+    <h3>🎯 Penempatan Guru &amp; Posisi KO</h3>
+    <div class="ko-quick-bar">
+      <select id="koQuickDay" style="width:auto; padding:6px;">
+        <option value="SENIN">SENIN</option><option value="SELASA">SELASA</option>
+        <option value="RABU">RABU</option><option value="KAMIS">KAMIS</option><option value="JUMAT">JUM'AT</option>
+      </select>
+      <select id="koQuickJP" style="width:auto; padding:6px;"></select>
+      <select id="koQuickClass" style="width:auto; padding:6px;"></select>
+      <select id="koQuickGuru" style="width:auto; padding:6px; max-width:200px;"></select>
+      <button class="btn-ko" style="padding:6px 10px;" onclick="addQuickKO()">+ Tempatkan KO</button>
+    </div>
+    <div class="modal-scroll">
+      <table class="stat-table">
+        <thead><tr><th>HARI</th><th>JAM KE</th><th>WAKTU</th><th>KELAS</th><th class="left">GURU KO</th><th>AKSI</th></tr></thead>
+        <tbody id="koTableBody"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions" style="justify-content:space-between;">
+      <span id="koCountInfo" style="font-weight:700; color:#854d0e;"></span>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-secondary" onclick="closeKOModal()">Tutup</button>
+        <button class="btn-primary" onclick="saveKOAssignments()">💾 Simpan KO</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h3>⚙️ Identitas Sekolah, TA &amp; Tanggal</h3>
+    <label>Nama Sekolah</label><input type="text" id="inputSekolah" value="MTs Negeri 2 Batang Hari">
+    <label>Tahun Ajaran</label><input type="text" id="inputTA" value="2026/2027">
+    <label>Tempat</label><input type="text" id="inputTempat" value="Pasar Terusan">
+    <label>Tanggal</label><input type="date" id="inputTanggalDate" value="2026-07-13" onchange="syncDateText()">
+    <label>Teks Tanggal</label><input type="text" id="inputTanggalText" value="13 Juli 2026">
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeSettingsModal()">Batal</button>
+      <button class="btn-primary" onclick="saveSettings()">Terapkan</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <h3 id="modalTitle">Edit Slot Jadwal</h3>
+    <label>Mata Pelajaran</label><select id="editMapel"></select>
+    <label>Guru Pengampu</label><select id="editGuru"></select>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="clearModalSlot()">Hapus</button>
+      <button class="btn-secondary" onclick="closeModal()">Batal</button>
+      <button class="btn-primary" onclick="saveModalSlot()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'jadwal_mtsn2_draft_v5_rata_jp5';
+const DAYS = ['SENIN','SELASA','RABU','KAMIS','JUMAT'];
+const MAX_DAILY_TEACHER_JP = 3;
+const MAX_KO_PER_CLASS = 4;
+
+const MAPEL = [
+  {code:'01',name:"Al Qur'an Hadist"},{code:'02',name:"Aqidah Akhlak"},{code:'03',name:"Fiqih"},
+  {code:'04',name:"SKI"},{code:'05',name:"Bahasa Arab"},{code:'06',name:"Pendidikan Pancasila"},
+  {code:'07',name:"Bahasa Indonesia"},{code:'08',name:"Bahasa Inggris"},{code:'09',name:"Matematika"},
+  {code:'10',name:"IPA"},{code:'11',name:"IPS"},{code:'12',name:"Prakarya"},
+  {code:'13',name:"Penjaskes"},{code:'14',name:"Informatika"},{code:'15',name:"Mulok"},
+  {code:'KO',name:"Kokurikuler G7KAIH"}
+];
+
+const GURU = [
+  {code:'FZ',name:"Fauziah, S.Pd.I"},{code:'KH',name:"Kholisah, S.Ag"},{code:'SZ',name:"Saziah, S.Ag"},
+  {code:'KA',name:"Khairil Anwar Syam, S.Si"},{code:'AZ',name:"Azizah, S.Pd.I"},{code:'GY',name:"Giyanto, S.Pd"},
+  {code:'JA',name:"Jon Aswin Bahar, SH"},{code:'KD',name:"Khodijah, S.Ag"},{code:'ER',name:"Ernawati, S.Ag"},
+  {code:'RN',name:"Rohani, S.Pd.I"},{code:'SP',name:"Sopiah, S.Pd.I"},{code:'IS',name:"Ika Saputri, S.Pd"},
+  {code:'WH',name:"Jhon William Hayatullah, S.Pd"},{code:'NY',name:"Nyi Imasari, S.Pd"},{code:'UP',name:"Urip Pujiati, S.Pd"},
+  {code:'SA',name:"Septian Ari Jayusman, S.Pd"},{code:'AP',name:"Ayoe Prihartini, S.Pd"},{code:'MZ',name:"M.Zidan, S.Pd"},
+  {code:'IN',name:"Iin Safitri, S.Pd"},{code:'MS',name:"Masita Wahdia Putri, S.Pd"}
+];
+
+const VALID_GURU = new Set(GURU.map(g => g.code));
+const VALID_MAPEL = new Set(MAPEL.map(m => m.code));
+const CLASSES = ['VII A','VII B','VII C','VII D','VIII A','VIII B','VIII C','VIII D','IX A','IX B','IX C','IX D'];
+
+const SCHEDULE_STRUCTURE = [
+  {day:'SENIN',rows:[
+    {jp:'**',waktu:'07.00 - 07.50',activity:'UPACARA BENDERA'},{jp:'1',waktu:'07.50 - 08.30'},{jp:'2',waktu:'08.30 - 09.10'},{jp:'3',waktu:'09.10 - 09.50'},
+    {jp:'**',waktu:'09.50 - 10.15',activity:'ISTIRAHAT'},{jp:'4',waktu:'10.15 - 10.55'},{jp:'5',waktu:'10.55 - 11.35'},{jp:'6',waktu:'11.35 - 12.15'},
+    {jp:'**',waktu:'12.15 - 13.20',activity:'SHOLAT ZHUHUR BERJAMAAH DAN ISTIRAHAT'},{jp:'7',waktu:'13.20 - 14.00'},{jp:'8',waktu:'14.00 - 14.40'},{jp:'9',waktu:'14.40 - 15.20'}
+  ]},
+  {day:'SELASA',rows:[
+    {jp:'1',waktu:'07.15 - 07.55'},{jp:'2',waktu:'07.55 - 08.35'},{jp:'3',waktu:'08.35 - 09.15'},{jp:'4',waktu:'09.15 - 09.55'},
+    {jp:'**',waktu:'09.55 - 10.15',activity:'ISTIRAHAT'},{jp:'5',waktu:'10.15 - 10.55'},{jp:'6',waktu:'10.55 - 11.35'},{jp:'7',waktu:'11.35 - 12.15'},
+    {jp:'**',waktu:'12.15 - 13.20',activity:'SHOLAT ZHUHUR BERJAMAAH DAN ISTIRAHAT'},{jp:'8',waktu:'13.20 - 14.00'},{jp:'9',waktu:'14.00 - 14.40'},{jp:'10',waktu:'14.40 - 15.20'}
+  ]},
+  {day:'RABU',rows:[
+    {jp:'**',waktu:'07.00 - 07.30',activity:'LITERASI'},{jp:'1',waktu:'07.30 - 08.10'},{jp:'2',waktu:'08.10 - 08.50'},{jp:'3',waktu:'08.50 - 09.30'},{jp:'4',waktu:'09.30 - 10.10'},
+    {jp:'**',waktu:'10.10 - 10.30',activity:'ISTIRAHAT'},{jp:'5',waktu:'10.30 - 11.10'},{jp:'6',waktu:'11.10 - 11.50'},{jp:'7',waktu:'11.50 - 12.30'},
+    {jp:'**',waktu:'12.30 - 13.20',activity:'SHOLAT ZHUHUR BERJAMAAH DAN ISTIRAHAT'},{jp:'8',waktu:'13.20 - 14.00'},{jp:'9',waktu:'14.00 - 14.40'},{jp:'10',waktu:'14.40 - 15.20'}
+  ]},
+  {day:'KAMIS',rows:[
+    {jp:'**',waktu:'07.00 - 07.30',activity:'SENAM'},{jp:'1',waktu:'07.30 - 08.10'},{jp:'2',waktu:'08.10 - 08.50'},{jp:'3',waktu:'08.50 - 09.30'},
+    {jp:'**',waktu:'09.30 - 09.50',activity:'ISTIRAHAT'},{jp:'4',waktu:'09.50 - 10.30'},{jp:'5',waktu:'10.30 - 11.10'},{jp:'6',waktu:'11.10 - 11.50'},{jp:'7',waktu:'11.50 - 12.30'},
+    {jp:'**',waktu:'12.30 - 13.20',activity:'SHOLAT ZHUHUR BERJAMAAH DAN ISTIRAHAT'},{jp:'8',waktu:'13.20 - 14.00'},{jp:'9',waktu:'14.00 - 14.40'},{jp:'10',waktu:'14.40 - 15.20'}
+  ]},
+  {day:'JUMAT',rows:[
+    {jp:'**',waktu:'07.00 - 07.50',activity:'KEGIATAN YASINAN / DHUHA'},{jp:'1',waktu:'07.50 - 08.30'},{jp:'2',waktu:'08.30 - 09.10'},{jp:'3',waktu:'09.10 - 09.50'},
+    {jp:'**',waktu:'09.50 - 10.10',activity:'ISTIRAHAT'},{jp:'4',waktu:'10.10 - 10.50'},{jp:'5',waktu:'10.50 - 11.30'},
+    {jp:'**',waktu:'11.30 - 13.20',activity:'ISTIRAHAT'},{jp:'**',waktu:'13.20 - 15.20',activity:'EKSTRAKURIKULER'}
+  ]}
+];
+
+const DEFAULT_TEACHING_LOAD = [
+  {guru:'FZ',mapel:'07',loads:{'VII A':5,'VII B':5,'VII C':5}},
+  {guru:'KH',mapel:'08',loads:{'VII A':3,'VII B':3,'VII C':3,'VIII A':3}},
+  {guru:'KH',mapel:'15',loads:{'IX A':2,'IX C':2}},
+  {guru:'SZ',mapel:'02',loads:{'VII A':2,'VII B':2,'VII C':2,'VII D':2,'IX A':2,'IX B':2,'IX C':2,'IX D':2}},
+  {guru:'SZ',mapel:'01',loads:{'VIII A':2,'VIII B':2,'VIII C':2,'VIII D':2}},
+  {guru:'KA',mapel:'10',loads:{'VII A':4,'VII B':4,'VII C':4,'VII D':4}},
+  {guru:'KA',mapel:'14',loads:{'VIII A':2,'VIII B':2,'VIII C':2,'VIII D':2}},
+  {guru:'AZ',mapel:'03',loads:{'VII A':2,'VII B':2,'VII C':2,'VII D':2,'VIII A':2,'VIII B':2,'VIII C':2,'VIII D':2,'IX A':2,'IX B':2,'IX C':2,'IX D':2}},
+  {guru:'GY',mapel:'07',loads:{'VII D':5,'VIII A':5,'VIII B':5,'VIII C':5,'VIII D':5}},
+  {guru:'JA',mapel:'06',loads:{'VII A':2,'VII B':2,'VII C':2,'VII D':2,'VIII A':2,'VIII B':2,'VIII C':2,'VIII D':2,'IX A':2,'IX B':2,'IX C':2,'IX D':2}},
+  {guru:'KD',mapel:'05',loads:{'VII A':3,'VII B':3,'VII C':3,'VII D':3,'VIII A':3,'VIII B':3,'VIII C':3,'VIII D':3,'IX A':3,'IX B':3,'IX C':3,'IX D':3}},
+  {guru:'ER',mapel:'04',loads:{'VII A':2,'VII B':2,'VII C':2,'VII D':2,'VIII A':2,'VIII B':2,'VIII C':2,'VIII D':2,'IX A':2,'IX B':2,'IX C':2,'IX D':2}},
+  {guru:'ER',mapel:'15',loads:{'VIII D':2,'IX B':2}},
+  {guru:'RN',mapel:'02',loads:{'VIII A':2,'VIII B':2,'VIII C':2,'VIII D':2}},
+  {guru:'RN',mapel:'01',loads:{'VII A':2,'VII B':2,'VII C':2,'VII D':2,'IX A':2,'IX B':2,'IX C':2,'IX D':2}},
+  {guru:'SP',mapel:'15',loads:{'VII A':2,'VII B':2,'VII C':2,'VII D':2,'VIII A':2,'VIII B':2,'VIII C':2}},
+  {guru:'IS',mapel:'10',loads:{'VIII A':4,'VIII B':4,'IX A':4,'IX B':4,'IX C':4,'IX D':4}},
+  {guru:'WH',mapel:'09',loads:{'VII A':4,'VII B':4,'IX A':4,'IX B':4,'IX C':4,'IX D':4}},
+  {guru:'NY',mapel:'11',loads:{'VII A':3,'VII B':3,'VII C':3,'VII D':3,'VIII A':3,'IX A':3,'IX B':3,'IX C':3,'IX D':3}},
+  {guru:'UP',mapel:'07',loads:{'IX A':5,'IX B':5,'IX C':5,'IX D':5}},
+  {guru:'UP',mapel:'14',loads:{'VII A':2,'VII B':2,'VII C':2,'VII D':2}},
+  {guru:'SA',mapel:'09',loads:{'VII C':4,'VII D':4,'VIII A':4,'VIII B':4,'VIII C':4,'VIII D':4}},
+  {guru:'AP',mapel:'08',loads:{'VII D':3,'VIII B':3,'VIII C':3,'VIII D':3,'IX A':3,'IX B':3,'IX C':3,'IX D':3}},
+  {guru:'AP',mapel:'12',loads:{'VII A':2,'VII B':2,'VII C':2}},
+  {guru:'MZ',mapel:'13',loads:{'VII A':2,'VII B':2,'VII C':2,'VII D':2,'VIII A':2,'VIII B':2,'VIII C':2,'VIII D':2,'IX A':2,'IX B':2,'IX C':2,'IX D':2}},
+  {guru:'IN',mapel:'10',loads:{'VIII C':4,'VIII D':4}},
+  {guru:'IN',mapel:'12',loads:{'VII D':2,'VIII A':2,'VIII B':2,'VIII C':2,'VIII D':2}},
+  {guru:'MS',mapel:'11',loads:{'VIII B':3,'VIII C':3,'VIII D':3}},
+  {guru:'MS',mapel:'14',loads:{'IX A':2,'IX B':2,'IX C':2,'IX D':2}}
+];
+
+const DEFAULT_KO_QUOTA = {
+  FZ:{'VII A':1,'VII B':1,'VII C':1},
+  SZ:{'IX A':1,'IX B':1,'IX C':1,'IX D':1},
+  AZ:{'VIII A':1,'VIII B':1,'VIII C':1,'VIII D':1},
+  GY:{'VII D':1},
+  JA:{'VII A':1,'VII B':1,'VII C':1,'VII D':1},
+  RN:{'VII A':1,'VII B':1,'VII C':1,'VII D':1},
+  SP:{'VIII D':2,'IX A':2,'IX B':2,'IX C':2},
+  IS:{'VIII A':1,'VIII B':1},
+  NY:{'IX A':1,'IX B':1,'IX C':1,'IX D':1},
+  SA:{'VIII A':1,'VIII B':1,'VIII C':1,'VIII D':1},
+  AP:{'IX A':1,'IX B':1,'IX C':1,'IX D':1},
+  MZ:{'VII A':1,'VII B':1,'VII C':1,'VII D':1},
+  IN:{'VIII A':1,'VIII B':1,'VIII C':2,'VIII D':2},
+  MS:{'IX A':1,'IX B':1,'IX C':1,'IX D':1}
+};
+
+let TEACHING_LOAD = JSON.parse(JSON.stringify(DEFAULT_TEACHING_LOAD));
+let KO_QUOTA = JSON.parse(JSON.stringify(DEFAULT_KO_QUOTA));
+let scheduleData = {};
+let activeHighlight = "", editingSlot = null, swapMode = false, firstSwapSlot = null;
+let selectedUnplacedItem = null;
+let activeTplTab = 'mapel';
+
+function extractTeacherCode(val) {
+  if (!val || typeof val !== 'string') return '';
+  return val.includes('-') ? (val.split('-')[1] || '') : '';
+}
+function isKOSlot(val) { return val === 'KO' || (typeof val === 'string' && val.startsWith('KO-')); }
+function getAllSlots() {
+  const slots = [];
+  SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => { if (!r.activity) slots.push({day:d.day,jp:r.jp}); }));
+  return slots;
+}
+function initState(targetObj = scheduleData) {
+  Object.keys(targetObj).forEach(k => delete targetObj[k]);
+  SCHEDULE_STRUCTURE.forEach(d => {
+    targetObj[d.day] = {};
+    d.rows.forEach(r => {
+      if (!r.activity) {
+        targetObj[d.day][r.jp] = {};
+        CLASSES.forEach(c => targetObj[d.day][r.jp][c] = "");
+      }
+    });
+  });
+}
+function showToast(msg) {
+  const t = document.getElementById('toastMsg');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 4500);
+}
+
+/* ================= RUMUS PEMERATAAN: JUMLAH MAPEL / 5 ================= */
+function getTeacherTargetMapelTotal(gCode) {
+  return TEACHING_LOAD
+    .filter(item => item.guru === gCode)
+    .reduce((sum, item) => sum + Object.values(item.loads).reduce((a, b) => a + (Number(b) || 0), 0), 0);
+}
+function getTeacherTemplateKOTotal(gCode) {
+  const clsObj = KO_QUOTA[gCode] || {};
+  return CLASSES.reduce((sum, c) => sum + (Number(clsObj[c]) || 0), 0);
+}
+function getTeacherDailyTargets(gCode) {
+  const total = getTeacherTargetMapelTotal(gCode);
+  const avg = total / 5;
+  const base = Math.floor(total / 5);
+  const rem = total % 5;
+  const targets = {};
+  DAYS.forEach((d, idx) => { targets[d] = base + (idx < rem ? 1 : 0); });
+  return { total, avg, base, rem, targets };
+}
+
+function getTeacherDayMapelMatrix(dataObj = scheduleData) {
+  const matrix = {};
+  GURU.forEach(g => {
+    matrix[g.code] = { SENIN:0, SELASA:0, RABU:0, KAMIS:0, JUMAT:0, ko:0, totalMapel:0 };
+  });
+  SCHEDULE_STRUCTURE.forEach(d => {
+    d.rows.forEach(r => {
+      if (r.activity) return;
+      CLASSES.forEach(c => {
+        const val = dataObj[d.day]?.[r.jp]?.[c] || '';
+        const g = extractTeacherCode(val);
+        if (!g || !matrix[g]) return;
+        if (isKOSlot(val)) matrix[g].ko++;
+        else {
+          matrix[g][d.day]++;
+          matrix[g].totalMapel++;
+        }
+      });
+    });
+  });
+  return matrix;
+}
+
+function saveDraftToLocal() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      scheduleData, TEACHING_LOAD, KO_QUOTA,
+      fillEmptyWithKO: document.getElementById('fillEmptyWithKO').checked,
+      enableBalanceFiveDays: document.getElementById('enableBalanceFiveDays').checked,
+      sekolah: document.querySelector('.sync-sekolah')?.textContent || '',
+      ta: document.querySelector('.sync-ta')?.textContent || '',
+      tempat: document.getElementById('sigPlace')?.textContent || '',
+      tgl: document.getElementById('sigDate')?.textContent || ''
+    }));
+  } catch (_) {}
+}
+function loadDraftFromLocal() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const p = JSON.parse(raw);
+    if (!p.scheduleData) return false;
+    scheduleData = p.scheduleData;
+    if (Array.isArray(p.TEACHING_LOAD) && p.TEACHING_LOAD.length) TEACHING_LOAD = p.TEACHING_LOAD;
+    if (p.KO_QUOTA && typeof p.KO_QUOTA === 'object') KO_QUOTA = p.KO_QUOTA;
+    if (typeof p.fillEmptyWithKO === 'boolean') document.getElementById('fillEmptyWithKO').checked = p.fillEmptyWithKO;
+    if (typeof p.enableBalanceFiveDays === 'boolean') document.getElementById('enableBalanceFiveDays').checked = p.enableBalanceFiveDays;
+    if (p.sekolah) {
+      document.querySelectorAll('.sync-sekolah').forEach(el => el.textContent = p.sekolah);
+      document.querySelectorAll('.sync-sekolah-upper').forEach(el => el.textContent = p.sekolah.toUpperCase());
+    }
+    if (p.ta) document.querySelectorAll('.sync-ta').forEach(el => el.textContent = p.ta);
+    if (p.tempat) document.getElementById('sigPlace').textContent = p.tempat;
+    if (p.tgl) document.getElementById('sigDate').textContent = p.tgl;
+    return true;
+  } catch (_) { return false; }
+}
+function resetDefaultDraft() {
+  localStorage.removeItem(STORAGE_KEY);
+  TEACHING_LOAD = JSON.parse(JSON.stringify(DEFAULT_TEACHING_LOAD));
+  KO_QUOTA = JSON.parse(JSON.stringify(DEFAULT_KO_QUOTA));
+  selectedUnplacedItem = null;
+  autoGenerateSchedule(true);
+  renderTemplateAddon();
+}
+function exportBackupJSON() {
+  const blob = new Blob([localStorage.getItem(STORAGE_KEY) || JSON.stringify({scheduleData,TEACHING_LOAD,KO_QUOTA})], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Backup_Jadwal_MTsN2_Rata_JP5.json'; a.click();
+}
+function importBackupJSON(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { localStorage.setItem(STORAGE_KEY, reader.result); if (loadDraftFromLocal()) { renderSchedule(); renderTemplateAddon(); showToast('📂 Backup JSON dipulihkan!'); } }
+    catch (_) { showToast('❌ File JSON tidak valid.'); }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+function splitHoursIntoBlocks(hrs) {
+  if (hrs <= 0) return [];
+  if (hrs === 2) return [2];
+  if (hrs === 3) return [2, 1];
+  if (hrs === 4) return [2, 2];
+  if (hrs === 5) return [2, 3];
+  const blocks = []; let rem = hrs;
+  while (rem > 0) {
+    if (rem === 3) { blocks.push(2, 1); break; }
+    if (rem === 4) { blocks.push(2, 2); break; }
+    if (rem === 5) { blocks.push(2, 3); break; }
+    const b = Math.min(3, rem); blocks.push(b); rem -= b;
+  }
+  return blocks;
+}
+
+function findAdjacentKOSlot(tempData, day, cls, gCode, busyMap, allowEmptyOrKO = false) {
+  const dObj = SCHEDULE_STRUCTURE.find(x => x.day === day);
+  if (!dObj) return null;
+  const rows = dObj.rows.filter(r => !r.activity);
+  const canUse = (jp) => {
+    const val = tempData[day][jp][cls];
+    const slotOk = allowEmptyOrKO ? (val === "" || val === "KO") : (val === "");
+    return slotOk && !busyMap[day][jp].has(gCode);
+  };
+  for (let i = 0; i < rows.length; i++) {
+    const v = tempData[day][rows[i].jp][cls];
+    if (v && !isKOSlot(v) && extractTeacherCode(v) === gCode) {
+      if (i + 1 < rows.length && canUse(rows[i + 1].jp)) return { day, jp: rows[i + 1].jp };
+      if (i - 1 >= 0 && canUse(rows[i - 1].jp)) return { day, jp: rows[i - 1].jp };
+    }
+  }
+  return null;
+}
+
+function alignKOToTeachers() {
+  const busy = {}, dailyCount = {};
+  const allSlots = getAllSlots();
+  allSlots.forEach(s => { busy[s.day] = busy[s.day] || {}; busy[s.day][s.jp] = new Set(); dailyCount[s.day] = {}; });
+  allSlots.forEach(s => {
+    CLASSES.forEach(c => {
+      const v = scheduleData[s.day][s.jp][c];
+      if (v && !isKOSlot(v)) {
+        const g = extractTeacherCode(v);
+        if (g) { busy[s.day][s.jp].add(g); dailyCount[s.day][g] = (dailyCount[s.day][g] || 0) + 1; }
+      }
+    });
+  });
+  const koToPlace = [];
+  allSlots.forEach(s => {
+    CLASSES.forEach(c => {
+      const v = scheduleData[s.day][s.jp][c];
+      if (isKOSlot(v)) {
+        const g = extractTeacherCode(v);
+        if (g) koToPlace.push({ cls: c, gCode: g });
+        scheduleData[s.day][s.jp][c] = "";
+      }
+    });
+  });
+  let attached = 0;
+  koToPlace.forEach(item => {
+    for (const d of SCHEDULE_STRUCTURE) {
+      const adj = findAdjacentKOSlot(scheduleData, d.day, item.cls, item.gCode, busy, false);
+      if (adj) {
+        scheduleData[adj.day][adj.jp][item.cls] = `KO-${item.gCode}`;
+        busy[adj.day][adj.jp].add(item.gCode);
+        attached++; return;
+      }
+    }
+    for (const s of allSlots) {
+      if (scheduleData[s.day][s.jp][item.cls] === "" && !busy[s.day][s.jp].has(item.gCode)) {
+        scheduleData[s.day][s.jp][item.cls] = `KO-${item.gCode}`;
+        busy[s.day][s.jp].add(item.gCode); break;
+      }
+    }
+  });
+  allSlots.forEach(s => CLASSES.forEach(c => { if (scheduleData[s.day][s.jp][c] === "") scheduleData[s.day][s.jp][c] = "KO"; }));
+  renderSchedule();
+  showToast(`🔗 KO dirapikan: ${attached} KO menempel di jam ke-2/ke-3 guru.`);
+}
+
+function balanceTeachersToFiveDays() {
+  const allSlots = getAllSlots();
+  let moves = 0;
+  for (let pass = 0; pass < 40; pass++) {
+    let improved = false;
+    for (const g of GURU) {
+      const info = getTeacherDayMapelMatrix(scheduleData)[g.code];
+      const { targets } = getTeacherDailyTargets(g.code);
+      const overDays = DAYS.filter(d => info[d] > targets[d]).sort((a,b) => (info[b]-targets[b]) - (info[a]-targets[a]));
+      const underDays = DAYS.filter(d => info[d] < targets[d]).sort((a,b) => (targets[a]-info[a]) - (targets[b]-info[b]));
+      if (!overDays.length || !underDays.length) continue;
+
+      const srcDay = overDays[0];
+      const dstDay = underDays[0];
+      const srcRows = SCHEDULE_STRUCTURE.find(x => x.day === srcDay).rows.filter(r => !r.activity);
+      const dstRows = SCHEDULE_STRUCTURE.find(x => x.day === dstDay).rows.filter(r => !r.activity);
+
+      for (const rSrc of srcRows) {
+        for (const c of CLASSES) {
+          const val = scheduleData[srcDay][rSrc.jp][c];
+          if (!val || isKOSlot(val) || extractTeacherCode(val) !== g.code) continue;
+          let moved = false;
+          for (const rDst of dstRows) {
+            const tv = scheduleData[dstDay][rDst.jp][c];
+            if ((tv === "" || tv === "KO") && !isTeacherBusy(dstDay, rDst.jp, g.code, c)) {
+              scheduleData[dstDay][rDst.jp][c] = val;
+              scheduleData[srcDay][rSrc.jp][c] = tv;
+              moves++; improved = true; moved = true; break;
+            }
+          }
+          if (moved) break;
+        }
+        if (improved) break;
+      }
+      if (improved) break;
+    }
+    if (!improved) break;
+  }
+  if (document.getElementById('fillEmptyWithKO').checked) alignKOToTeachers();
+  else renderSchedule();
+  showToast(`⚖️ Pemerataan JP/5 selesai (${moves} blok/JP dipindahkan ke hari yang lebih seimbang).`);
+}
+
+function computeUnplacedQueue() {
+  const scheduled = {};
+  SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => {
+    if (r.activity) return;
+    CLASSES.forEach(c => {
+      const v = scheduleData[d.day][r.jp][c];
+      if (!v || isKOSlot(v)) return;
+      const key = `${c}|${v}`;
+      scheduled[key] = (scheduled[key] || 0) + 1;
+    });
+  }));
+  const unplaced = [];
+  TEACHING_LOAD.forEach(item => {
+    Object.entries(item.loads).forEach(([cls, target]) => {
+      const val = `${item.mapel}-${item.guru}`;
+      const missing = target - (scheduled[`${cls}|${val}`] || 0);
+      if (missing > 0) {
+        const mName = MAPEL.find(m => m.code === item.mapel)?.name || item.mapel;
+        unplaced.push({ cls, mapel: item.mapel, guru: item.guru, val, missing, mName });
+      }
+    });
+  });
+  return unplaced;
+}
+
+function renderUnplacedPanel() {
+  const queue = computeUnplacedQueue();
+  const panel = document.getElementById('unplacedPanel');
+  const title = document.getElementById('unplacedTitle');
+  const listEl = document.getElementById('unplacedList');
+  const btnAuto = document.getElementById('btnAutoPlaceQueue');
+  const btnCancel = document.getElementById('btnCancelPick');
+  const totalMissing = queue.reduce((a, b) => a + b.missing, 0);
+  if (totalMissing === 0) {
+    panel.classList.add('all-clear');
+    title.textContent = '✅ Semua Jadwal & Target Mapel Sudah Masuk (0 Antrean)';
+    btnAuto.style.display = 'none'; btnCancel.style.display = 'none'; listEl.innerHTML = ''; selectedUnplacedItem = null;
+    return;
+  }
+  panel.classList.remove('all-clear');
+  title.textContent = `⚠️ Antrean Jadwal Belum Masuk: ${totalMissing} JP (${queue.length} item)`;
+  btnAuto.style.display = 'inline-block';
+  btnCancel.style.display = selectedUnplacedItem ? 'inline-block' : 'none';
+  listEl.innerHTML = queue.map((q, idx) => {
+    const isActive = selectedUnplacedItem && selectedUnplacedItem.cls === q.cls && selectedUnplacedItem.val === q.val;
+    return `<div class="unplaced-chip ${isActive ? 'active-place' : ''}" onclick="selectUnplaced(${idx})">
+      <span class="chip-cls">${q.cls}</span> <strong>${q.val}</strong> (${q.mName}) <span class="chip-jp">kurang ${q.missing} JP</span>
+    </div>`;
+  }).join('');
+}
+function selectUnplaced(idx) {
+  const q = computeUnplacedQueue()[idx]; if (!q) return;
+  selectedUnplacedItem = (selectedUnplacedItem && selectedUnplacedItem.cls === q.cls && selectedUnplacedItem.val === q.val) ? null : q;
+  renderSchedule();
+}
+function cancelUnplacedPick() { selectedUnplacedItem = null; renderSchedule(); }
+function tryAutoPlaceUnplaced() {
+  const allSlots = getAllSlots(); let placed = 0;
+  computeUnplacedQueue().forEach(q => {
+    for (let k = 0; k < q.missing; k++) {
+      for (const s of allSlots) {
+        const cur = scheduleData[s.day][s.jp][q.cls];
+        if ((cur === "" || isKOSlot(cur)) && !isTeacherBusy(s.day, s.jp, q.guru, q.cls)) {
+          scheduleData[s.day][s.jp][q.cls] = q.val; placed++; break;
+        }
+      }
+    }
+  });
+  renderSchedule();
+  showToast(placed > 0 ? `🚀 Berhasil memasukkan ${placed} JP dari antrean.` : 'ℹ️ Tidak ada slot kosong bebas bentrok.');
+}
+
+function getKOStatsByClass() {
+  const stats = {}; CLASSES.forEach(c => stats[c] = 0);
+  SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => { if (!r.activity) CLASSES.forEach(c => { if (isKOSlot(scheduleData[d.day][r.jp][c])) stats[c]++; }); }));
+  return stats;
+}
+function getMonitorStats() {
+  const targetClass = {}, targetMapel = {}, targetMatrix = {};
+  CLASSES.forEach(c => targetClass[c] = 0);
+  MAPEL.forEach(m => { targetMapel[m.code] = 0; targetMatrix[m.code] = {}; CLASSES.forEach(c => targetMatrix[m.code][c] = 0); });
+  TEACHING_LOAD.forEach(item => Object.entries(item.loads).forEach(([cls, hrs]) => {
+    const h = Number(hrs) || 0;
+    targetClass[cls] += h; targetMapel[item.mapel] += h;
+    if (targetMatrix[item.mapel]) targetMatrix[item.mapel][cls] += h;
+  }));
+  const actualClassMapel = {}, actualClassKO = {}, actualMapel = {}, actualMatrix = {};
+  CLASSES.forEach(c => { actualClassMapel[c] = 0; actualClassKO[c] = 0; });
+  MAPEL.forEach(m => { actualMapel[m.code] = 0; actualMatrix[m.code] = {}; CLASSES.forEach(c => actualMatrix[m.code][c] = 0); });
+  let totalSlots = 0, totalEmpty = 0;
+  SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => {
+    if (r.activity) return;
+    CLASSES.forEach(c => {
+      totalSlots++;
+      const val = scheduleData[d.day][r.jp][c];
+      if (!val) { totalEmpty++; return; }
+      if (isKOSlot(val)) { actualClassKO[c]++; actualMapel.KO++; actualMatrix.KO[c]++; }
+      else if (val.includes('-')) { const m = val.split('-')[0]; actualClassMapel[c]++; actualMapel[m] = (actualMapel[m]||0)+1; if (actualMatrix[m]) actualMatrix[m][c] = (actualMatrix[m][c]||0)+1; }
+    });
+  }));
+  return { targetClass, targetMapel, targetMatrix, actualClassMapel, actualClassKO, actualMapel, actualMatrix, totalSlots, totalEmpty };
+}
+
+function runAudit() {
+  const issues = [], st = getMonitorStats(), koStats = getKOStatsByClass();
+  SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => {
+    if (r.activity) return;
+    const seen = {};
+    CLASSES.forEach(c => { const g = extractTeacherCode(scheduleData[d.day][r.jp][c]); if (g) { seen[g] = seen[g] || []; seen[g].push(c); } });
+    Object.entries(seen).forEach(([g, list]) => { if (list.length > 1) issues.push(`Bentrok guru ${g} pada ${d.day} JP ${r.jp} di ${list.join(', ')}.`); });
+  }));
+  CLASSES.forEach(c => { if ((koStats[c]||0) > MAX_KO_PER_CLASS) issues.push(`Kelas ${c} memiliki ${koStats[c]} JP KO (batas ${MAX_KO_PER_CLASS}).`); });
+  CLASSES.forEach(c => { const diff = (st.actualClassMapel[c]||0) - (st.targetClass[c]||0); if (diff !== 0) issues.push(`Kelas ${c} selisih jam mapel ${diff>0?'+'+diff:diff} JP dari target.`); });
+  return issues;
+}
+function openAuditModal() {
+  const issues = runAudit();
+  document.getElementById('auditSummary').innerHTML = issues.length === 0 ? '<span style="color:#166534;">✔ Audit lulus.</span>' : `<span style="color:#991b1b;">⚠ ${issues.length} catatan audit:</span>`;
+  document.getElementById('auditList').innerHTML = issues.length === 0 ? '<li>Semua aturan terpenuhi.</li>' : issues.map(i => `<li>${i}</li>`).join('');
+  document.getElementById('auditModal').style.display = 'flex';
+}
+function closeAuditModal() { document.getElementById('auditModal').style.display = 'none'; }
+
+function renderMonitorPanel() {
+  const st = getMonitorStats();
+  const sumM = CLASSES.reduce((a,c)=>a+st.actualClassMapel[c],0), sumKO = CLASSES.reduce((a,c)=>a+st.actualClassKO[c],0), sumT = CLASSES.reduce((a,c)=>a+st.targetClass[c],0), diff = sumM - sumT;
+  document.getElementById('monitorKPIs').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Total Mapel Terjadwal</div><div class="kpi-val">${sumM} JP</div><div class="kpi-sub">Target: ${sumT} JP (${diff>=0?'+'+diff:diff})</div></div>
+    <div class="kpi-card"><div class="kpi-label">Total KO (KO-Guru/KO)</div><div class="kpi-val">${sumKO} JP</div><div class="kpi-sub">Maks ${MAX_KO_PER_CLASS*CLASSES.length} JP</div></div>
+    <div class="kpi-card"><div class="kpi-label">Total Keseluruhan</div><div class="kpi-val">${sumM+sumKO} JP</div><div class="kpi-sub">Dari ${st.totalSlots} slot</div></div>
+    <div class="kpi-card"><div class="kpi-label">Slot Kosong</div><div class="kpi-val" style="color:${st.totalEmpty===0?'#166534':'#dc2626'}">${st.totalEmpty} JP</div><div class="kpi-sub">${st.totalEmpty===0?'✔ Terisi Semua':'Perlu diisi'}</div></div>
+  `;
+  document.getElementById('classMonitorBody').innerHTML = CLASSES.map(c => {
+    const m = st.actualClassMapel[c]||0, ko = st.actualClassKO[c]||0, tgt = st.targetClass[c]||0, d = m-tgt;
+    return `<tr><td><strong>${c}</strong></td><td>${m}</td><td>${ko}</td><td><strong>${m+ko}</strong></td><td>${tgt}</td><td class="${d===0?'diff-ok':(d>0?'diff-over':'diff-under')}">${d>0?'+'+d:d}</td></tr>`;
+  }).join('');
+  document.getElementById('subjectMonitorBody').innerHTML = MAPEL.map(mp => {
+    const act = st.actualMapel[mp.code]||0, tgt = mp.code==='KO'?MAX_KO_PER_CLASS*CLASSES.length:(st.targetMapel[mp.code]||0), d = act-tgt;
+    const perCls = CLASSES.map(c => ({c,v:st.actualMatrix[mp.code][c]||0})).filter(x=>x.v>0).map(x=>`${x.c}:${x.v}`).join(', ') || '-';
+    return `<tr><td><strong>${mp.code}</strong></td><td class="left">${mp.name}</td><td><strong>${act}</strong></td><td>${tgt}</td><td class="${d===0?'diff-ok':(d>0?'diff-over':'diff-under')}">${d>0?'+'+d:d}</td><td class="left">${perCls}</td></tr>`;
+  }).join('');
+}
+function toggleMonitorPanel() {
+  const c = document.getElementById('monitorContent'), k = document.getElementById('monitorKPIs'), b = document.getElementById('btnToggleMonitor');
+  const h = c.style.display === 'none'; c.style.display = h ? 'grid' : 'none'; k.style.display = h ? 'grid' : 'none'; b.textContent = h ? 'Sembunyikan Monitor' : 'Tampilkan Monitor';
+}
+function openMonitorModal() {
+  const st = getMonitorStats();
+  const rows = MAPEL.map(mp => {
+    let sum = 0;
+    const cells = CLASSES.map(c => { const v = st.actualMatrix[mp.code][c]||0; sum += v; return `<td>${v||'-'}</td>`; }).join('');
+    return `<tr><td><strong>${mp.code}</strong></td><td class="left">${mp.name}</td>${cells}<td><strong>${sum}</strong></td><td>${mp.code==='KO'?MAX_KO_PER_CLASS*CLASSES.length:(st.targetMapel[mp.code]||0)}</td></tr>`;
+  }).join('');
+  document.getElementById('monitorMatrixBody').innerHTML = rows + `<tr style="background:#e2e8f0;"><td colspan="2"><strong>TOTAL</strong></td>${CLASSES.map(c=>`<td><strong>${st.actualClassMapel[c]+st.actualClassKO[c]}</strong></td>`).join('')}<td><strong>${CLASSES.reduce((a,c)=>a+st.actualClassMapel[c]+st.actualClassKO[c],0)}</strong></td><td>-</td></tr>`;
+  document.getElementById('monitorModal').style.display = 'flex';
+}
+function closeMonitorModal() { document.getElementById('monitorModal').style.display = 'none'; }
+
+function renderLegends() {
+  document.getElementById('mapelLegend').innerHTML = MAPEL.filter(m=>m.code!=='KO').map(m=>`<tr><td>${m.code}</td><td>${m.name}</td></tr>`).join('');
+  document.getElementById('guruLegend').innerHTML = GURU.map(g=>`<tr class="teacher-row" data-code="${g.code}" onclick="setHighlight('${g.code}')"><td>${g.code}</td><td>${g.name}</td></tr>`).join('');
+  document.getElementById('highlightTeacher').innerHTML = `<option value="">-- Semua Guru --</option>` + GURU.map(g=>`<option value="${g.code}">${g.code} - ${g.name}</option>`).join('');
+  document.getElementById('editMapel').innerHTML = MAPEL.map(m=>`<option value="${m.code}">${m.code} - ${m.name}</option>`).join('');
+  document.getElementById('editGuru').innerHTML = `<option value="">-- Tanpa Guru --</option>` + GURU.map(g=>`<option value="${g.code}">${g.code} - ${g.name}</option>`).join('');
+
+  document.getElementById('tplFilterGuru').innerHTML = `<option value="">-- Semua Guru --</option>` + GURU.map(g=>`<option value="${g.code}">${g.code} - ${g.name}</option>`).join('');
+  document.getElementById('newTplGuru').innerHTML = GURU.map(g=>`<option value="${g.code}">${g.code} - ${g.name}</option>`).join('');
+  document.getElementById('newTplMapel').innerHTML = MAPEL.filter(m=>m.code!=='KO').map(m=>`<option value="${m.code}">${m.code} - ${m.name}</option>`).join('');
+}
+function setHighlight(code) {
+  activeHighlight = (activeHighlight === code && code !== "") ? "" : code;
+  document.getElementById('highlightTeacher').value = activeHighlight;
+  document.querySelectorAll('.teacher-row').forEach(tr => tr.classList.toggle('active', tr.dataset.code === activeHighlight));
+  renderSchedule();
+}
+function toggleSwapMode() {
+  swapMode = !swapMode; firstSwapSlot = null; selectedUnplacedItem = null;
+  const btn = document.getElementById('btnSwapMode');
+  btn.classList.toggle('active-mode', swapMode); btn.textContent = swapMode ? '✅ Mode Tukar Aktif' : '🔄 Mode Tukar';
+  renderSchedule();
+}
+function handleCellClick(day, jp, cls) {
+  if (selectedUnplacedItem) {
+    if (cls !== selectedUnplacedItem.cls) { showToast(`⚠️ Khusus kelas ${selectedUnplacedItem.cls}.`); return; }
+    if (isTeacherBusy(day, jp, selectedUnplacedItem.guru, cls)) { showToast(`⚠️ Guru bentrok di ${day} JP ${jp}.`); return; }
+    scheduleData[day][jp][cls] = selectedUnplacedItem.val;
+    selectedUnplacedItem = null; renderSchedule(); return;
+  }
+  if (!swapMode) { openModal(day, jp, cls); return; }
+  if (!firstSwapSlot) { firstSwapSlot = {day, jp, cls}; renderSchedule(); return; }
+  if (firstSwapSlot.day===day && firstSwapSlot.jp===jp && firstSwapSlot.cls===cls) { firstSwapSlot = null; renderSchedule(); return; }
+  const s1 = firstSwapSlot, s2 = {day, jp, cls};
+  const v1 = scheduleData[s1.day][s1.jp][s1.cls], v2 = scheduleData[s2.day][s2.jp][s2.cls];
+  scheduleData[s1.day][s1.jp][s1.cls] = v2; scheduleData[s2.day][s2.jp][s2.cls] = v1;
+  firstSwapSlot = null; renderSchedule();
+}
+function isTeacherBusy(day, jp, gCode, excludeClass) {
+  return CLASSES.some(c => c !== excludeClass && extractTeacherCode(scheduleData[day][jp][c]) === gCode);
+}
+function autoFixConflicts() {
+  const allSlots = getAllSlots(); let fixed = 0, rem = 0;
+  allSlots.forEach(s => {
+    const seen = {};
+    CLASSES.forEach(c => {
+      const val = scheduleData[s.day][s.jp][c], g = extractTeacherCode(val);
+      if (!g) return;
+      if (!seen[g]) { seen[g] = true; return; }
+      let moved = false;
+      for (const t of allSlots) {
+        if (t.day===s.day && t.jp===s.jp) continue;
+        const tv = scheduleData[t.day][t.jp][c];
+        if ((tv==="" || isKOSlot(tv)) && !isTeacherBusy(t.day, t.jp, g, c)) {
+          scheduleData[t.day][t.jp][c] = val; scheduleData[s.day][s.jp][c] = tv; moved = true; fixed++; break;
+        }
+      }
+      if (!moved) rem++;
+    });
+  });
+  renderSchedule();
+  showToast(rem===0 ? `✅ Koreksi selesai (${fixed} dipindah, 0 bentrok).` : `⚠️ ${fixed} dipindah, ${rem} masih bentrok.`);
+}
+
+function renderSchedule() {
+  const tbody = document.getElementById('jadwalBody');
+  let html = '', conflictCount = 0;
+  const teacherDayTotals = {};
+  SCHEDULE_STRUCTURE.forEach(d => {
+    d.rows.forEach((r, idx) => {
+      html += '<tr>';
+      if (idx===0) html += `<td class="hari-cell hari-${d.day}" rowspan="${d.rows.length}">${d.day==='JUMAT'?"JUM'AT":d.day}</td>`;
+      html += `<td><strong>${r.jp}</strong></td><td style="white-space:nowrap;">${r.waktu}</td>`;
+      if (r.activity) html += `<td colspan="12" class="kegiatan-row">${r.activity}</td>`;
+      else {
+        const tCounts = {};
+        CLASSES.forEach(c => { const g = extractTeacherCode(scheduleData[d.day][r.jp][c]); if (g) { tCounts[g] = (tCounts[g]||0)+1; teacherDayTotals[`${g}|${d.day}`] = (teacherDayTotals[`${g}|${d.day}`]||0)+1; } });
+        CLASSES.forEach(c => {
+          const val = scheduleData[d.day][r.jp][c], g = extractTeacherCode(val);
+          let cls = 'slot-cell';
+          if (selectedUnplacedItem && c === selectedUnplacedItem.cls && !isTeacherBusy(d.day, r.jp, selectedUnplacedItem.guru, c) && (val === "" || isKOSlot(val))) cls += ' target-suggest';
+          else if (firstSwapSlot && firstSwapSlot.day===d.day && firstSwapSlot.jp===r.jp && firstSwapSlot.cls===c) cls += ' swap-selected';
+          else if (!val) cls += ' empty';
+          else if (isKOSlot(val)) cls += ' ko-cell';
+          if (g && tCounts[g] > 1) { cls += ' conflict'; conflictCount++; }
+          else if (activeHighlight && g === activeHighlight) cls += ' highlighted';
+          html += `<td class="${cls}" onclick="handleCellClick('${d.day}','${r.jp}','${c}')">${val||'-'}</td>`;
+        });
+      }
+      html += '</tr>';
+    });
+  });
+  tbody.innerHTML = html;
+
+  const matrix = getTeacherDayMapelMatrix(scheduleData);
+  let imbalancedTeachers = 0;
+  GURU.forEach(g => {
+    const vals = DAYS.map(d => matrix[g.code][d]);
+    const dev = Math.max(...vals) - Math.min(...vals);
+    if (dev > 1) imbalancedTeachers++;
+  });
+  const balBadge = document.getElementById('balanceBadge');
+  balBadge.className = imbalancedTeachers ? 'badge badge-warn' : 'badge badge-ok';
+  balBadge.textContent = imbalancedTeachers ? `⚖️ ${imbalancedTeachers} guru dev > 1` : '⚖️ Rata JP/5: Hampir Rata';
+
+  const koOver = Object.values(getKOStatsByClass()).filter(v => v > MAX_KO_PER_CLASS).length;
+  const koBadge = document.getElementById('koQuotaBadge');
+  koBadge.className = koOver ? 'badge badge-warn' : 'badge badge-ok';
+  koBadge.textContent = koOver ? `⚠ ${koOver} kelas KO > ${MAX_KO_PER_CLASS}` : `✔ KO ≤ ${MAX_KO_PER_CLASS} JP/kelas`;
+
+  const overCap = Object.values(teacherDayTotals).filter(v => v > MAX_DAILY_TEACHER_JP).length;
+  const capBadge = document.getElementById('dailyCapBadge');
+  capBadge.className = overCap ? 'badge badge-warn' : 'badge badge-ok';
+  capBadge.textContent = overCap ? `⚠ ${overCap} guru-hari > ${MAX_DAILY_TEACHER_JP}` : `✔ Semua guru ≤ ${MAX_DAILY_TEACHER_JP} JP/hari`;
+
+  const cBadge = document.getElementById('conflictBadge');
+  cBadge.className = conflictCount ? 'badge badge-err' : 'badge badge-ok';
+  cBadge.textContent = conflictCount ? `⚠ ${conflictCount} sel bentrok` : '✔ Tidak ada bentrok';
+
+  const issues = runAudit();
+  const aBadge = document.getElementById('auditBadge');
+  aBadge.className = issues.length ? 'badge badge-warn' : 'badge badge-ok';
+  aBadge.textContent = issues.length ? `🩺 Audit: ${issues.length} catatan` : '🩺 Audit: OK';
+
+  renderUnplacedPanel();
+  renderMonitorPanel();
+  saveDraftToLocal();
+}
+
+/* ================= GENERATOR ANTI-BENTROK + RATA HARIAN (MAPEL ÷ 5) ================= */
+function runSingleGenerationAttempt() {
+  const temp = {};
+  initState(temp);
+  const allSlots = getAllSlots(), busy = {}, dailyMapelCount = {};
+  allSlots.forEach(s => { busy[s.day]=busy[s.day]||{}; busy[s.day][s.jp]=new Set(); });
+  GURU.forEach(g => { dailyMapelCount[g.code] = {SENIN:0,SELASA:0,RABU:0,KAMIS:0,JUMAT:0}; });
+
+  const useBalance = document.getElementById('enableBalanceFiveDays').checked;
+  const tasks = [];
+  TEACHING_LOAD.forEach(item => Object.entries(item.loads).forEach(([cls, hrs]) => {
+    splitHoursIntoBlocks(hrs).forEach(block => tasks.push({cls, guru:item.guru, mapel:item.mapel, block}));
+  }));
+  const shuffle = arr => { for (let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];} return arr; };
+  tasks.sort((a,b) => (b.block - a.block) || (Math.random() - 0.5));
+
+  const unplacedSingles = [];
+  tasks.forEach(t => {
+    const { targets } = getTeacherDailyTargets(t.guru);
+    const orderedDays = [...SCHEDULE_STRUCTURE].sort((a, b) => {
+      const curA = dailyMapelCount[t.guru][a.day];
+      const curB = dailyMapelCount[t.guru][b.day];
+      const defA = useBalance ? (curA - targets[a.day]) : curA;
+      const defB = useBalance ? (curB - targets[b.day]) : curB;
+      return defA - defB || (Math.random() - 0.5);
+    });
+
+    let placed = false;
+    for (const d of orderedDays) {
+      const rows = d.rows.filter(r => !r.activity);
+      for (let i=0; i<=rows.length-t.block; i++) {
+        if (Array.from({length:t.block},(_,k)=>rows[i+k].jp).every(jp => temp[d.day][jp][t.cls]==="" && !busy[d.day][jp].has(t.guru))) {
+          for (let k=0;k<t.block;k++){const jp=rows[i+k].jp; temp[d.day][jp][t.cls]=`${t.mapel}-${t.guru}`; busy[d.day][jp].add(t.guru);}
+          dailyMapelCount[t.guru][d.day] += t.block; placed = true; break;
+        }
+      }
+      if (placed) break;
+    }
+    if (!placed) for (let h=0;h<t.block;h++) unplacedSingles.push(t);
+  });
+
+  let remainingUnplaced = 0;
+  unplacedSingles.forEach(t => {
+    let placed = false;
+    for (const s of shuffle([...allSlots])) {
+      if (temp[s.day][s.jp][t.cls]==="" && !busy[s.day][s.jp].has(t.guru)) {
+        temp[s.day][s.jp][t.cls]=`${t.mapel}-${t.guru}`; busy[s.day][s.jp].add(t.guru);
+        dailyMapelCount[t.guru][s.day]++; placed = true; break;
+      }
+    }
+    if (!placed) remainingUnplaced++;
+  });
+
+  if (document.getElementById('fillEmptyWithKO').checked) {
+    CLASSES.forEach(c => {
+      let koPlaced = 0;
+      const quotaList = [];
+      Object.entries(KO_QUOTA).forEach(([gCode, clsObj]) => {
+        const n = Number(clsObj?.[c] || 0);
+        for (let i = 0; i < n; i++) quotaList.push(gCode);
+      });
+      for (const gCode of quotaList) {
+        if (koPlaced >= MAX_KO_PER_CLASS) break;
+        for (const d of shuffle([...SCHEDULE_STRUCTURE])) {
+          const adj = findAdjacentKOSlot(temp, d.day, c, gCode, busy, false);
+          if (adj) { temp[adj.day][adj.jp][c] = `KO-${gCode}`; busy[adj.day][adj.jp].add(gCode); koPlaced++; break; }
+        }
+      }
+      for (const s of shuffle([...allSlots])) {
+        if (temp[s.day][s.jp][c] === "") { temp[s.day][s.jp][c] = "KO"; koPlaced++; }
+      }
+    });
+  }
+
+  let devScore = 0;
+  GURU.forEach(g => {
+    const vals = DAYS.map(d => dailyMapelCount[g.code][d]);
+    devScore += (Math.max(...vals) - Math.min(...vals));
+  });
+
+  return { data: temp, unplaced: remainingUnplaced, devScore };
+}
+
+function autoGenerateSchedule(notify=false) {
+  let best = null;
+  for (let i = 0; i < 30; i++) {
+    const res = runSingleGenerationAttempt();
+    if (!best || res.unplaced < best.unplaced || (res.unplaced === best.unplaced && res.devScore < best.devScore)) {
+      best = res;
+    }
+    if (best.unplaced === 0 && best.devScore <= GURU.length) break;
+  }
+  scheduleData = best.data;
+  selectedUnplacedItem = null;
+  renderSchedule();
+  if (notify) showToast(`⚡ Jadwal digenerate (antrean: ${best.unplaced} JP, total deviasi JP/5: ${best.devScore}).`);
+}
+
+/* ================= ADD-ON LOGIC: TEMPLATE MATA PELAJARAN & KO PER GURU ================= */
+function switchTplTab(tab) {
+  activeTplTab = tab;
+  document.getElementById('tabMapelTpl').classList.toggle('active', tab === 'mapel');
+  document.getElementById('tabKoTpl').classList.toggle('active', tab === 'ko');
+  document.getElementById('tplMapelView').style.display = tab === 'mapel' ? 'block' : 'none';
+  document.getElementById('tplKoView').style.display = tab === 'ko' ? 'block' : 'none';
+  document.getElementById('tplAddMapelControls').style.display = tab === 'mapel' ? 'inline-flex' : 'none';
+}
+function toggleTplPanel() {
+  const body = document.getElementById('tplBody');
+  const btn = document.getElementById('btnToggleTplPanel');
+  const hidden = body.style.display === 'none';
+  body.style.display = hidden ? 'block' : 'none';
+  btn.textContent = hidden ? 'Sembunyikan' : 'Tampilkan';
+}
+function renderTemplateAddon() {
+  const filterGuru = document.getElementById('tplFilterGuru')?.value || '';
+  const guruMap = Object.fromEntries(GURU.map(g => [g.code, g.name]));
+  const mapelMap = Object.fromEntries(MAPEL.map(m => [m.code, m.name]));
+
+  // 1. Render Template Mapel per Guru + Total Horizontal & Vertikal
+  const filteredMapel = TEACHING_LOAD
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => !filterGuru || item.guru === filterGuru);
+
+  const mapelColTotals = Object.fromEntries(CLASSES.map(c => [c, 0]));
+  let mapelGrandTotal = 0;
+  const countedGuruKO = new Set();
+  let mapelKOGrandTotal = 0;
+
+  const mapelRows = filteredMapel.map(({ item, idx }) => {
+    const total = CLASSES.reduce((s, c) => {
+      const v = Number(item.loads[c]) || 0;
+      mapelColTotals[c] += v;
+      return s + v;
+    }, 0);
+    mapelGrandTotal += total;
+    const guruKOTotal = getTeacherTemplateKOTotal(item.guru);
+    if (!countedGuruKO.has(item.guru)) {
+      countedGuruKO.add(item.guru);
+      mapelKOGrandTotal += guruKOTotal;
+    }
+
+    const cells = CLASSES.map(c => {
+      const v = Number(item.loads[c]) || 0;
+      return `<td>
+        <div class="step-box">
+          <button type="button" class="step-btn" onclick="stepMapelLoad(${idx},'${c}',-1)">-</button>
+          <input type="number" min="0" max="12" class="step-inp ${v>0?'has-val':''}" value="${v}" onchange="setMapelLoad(${idx},'${c}',this.value)">
+          <button type="button" class="step-btn" onclick="stepMapelLoad(${idx},'${c}',1)">+</button>
+        </div>
+      </td>`;
+    }).join('');
+    return `<tr>
+      <td><strong>${item.guru}</strong></td>
+      <td class="left">${guruMap[item.guru] || item.guru}</td>
+      <td><strong>${item.mapel}</strong> - ${mapelMap[item.mapel] || ''}</td>
+      <td><strong>${total}</strong></td>
+      <td><strong>${guruKOTotal}</strong></td>
+      ${cells}
+      <td><button type="button" class="btn-warn" style="padding:2px 6px; font-size:10px;" onclick="removeMapelRow(${idx})">Hapus</button></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('tplMapelBody').innerHTML = mapelRows || `<tr><td colspan="18">Tidak ada data.</td></tr>`;
+  document.getElementById('tplMapelFoot').innerHTML = `<tr>
+    <td colspan="3" style="text-align:left; padding-left:8px;">GRAND TOTAL</td>
+    <td>${mapelGrandTotal}</td>
+    <td>${mapelKOGrandTotal}</td>
+    ${CLASSES.map(c => `<td>${mapelColTotals[c]}</td>`).join('')}
+    <td>-</td>
+  </tr>`;
+
+  // 2. Render Template KO per Guru + Total Horizontal & Vertikal
+  const filteredGuru = GURU.filter(g => !filterGuru || g.code === filterGuru);
+  const koColTotals = Object.fromEntries(CLASSES.map(c => [c, 0]));
+  let koGrandTotal = 0;
+  let koMapelGrandTotal = 0;
+
+  const koRows = filteredGuru.map(g => {
+    const clsObj = KO_QUOTA[g.code] || {};
+    const total = CLASSES.reduce((s, c) => {
+      const v = Number(clsObj[c]) || 0;
+      koColTotals[c] += v;
+      return s + v;
+    }, 0);
+    koGrandTotal += total;
+    const guruMapelTotal = getTeacherTargetMapelTotal(g.code);
+    koMapelGrandTotal += guruMapelTotal;
+
+    const cells = CLASSES.map(c => {
+      const v = Number(clsObj[c]) || 0;
+      return `<td>
+        <div class="step-box">
+          <button type="button" class="step-btn" onclick="stepKOLoad('${g.code}','${c}',-1)">-</button>
+          <input type="number" min="0" max="4" class="step-inp ${v>0?'ko-val':''}" value="${v}" onchange="setKOLoad('${g.code}','${c}',this.value)">
+          <button type="button" class="step-btn" onclick="stepKOLoad('${g.code}','${c}',1)">+</button>
+        </div>
+      </td>`;
+    }).join('');
+    return `<tr>
+      <td><strong>${g.code}</strong></td>
+      <td class="left">${g.name}</td>
+      <td><strong>${total}</strong></td>
+      <td><strong>${guruMapelTotal}</strong></td>
+      ${cells}
+      <td><button type="button" class="btn-secondary" style="padding:2px 6px; font-size:10px;" onclick="clearTeacherKO('${g.code}')">Reset</button></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('tplKoBody').innerHTML = koRows;
+  document.getElementById('tplKoFoot').innerHTML = `<tr>
+    <td colspan="2" style="text-align:left; padding-left:8px;">GRAND TOTAL</td>
+    <td>${koGrandTotal}</td>
+    <td>${koMapelGrandTotal}</td>
+    ${CLASSES.map(c => `<td>${koColTotals[c]}</td>`).join('')}
+    <td>-</td>
+  </tr>`;
+}
+function afterTplMutation(type) {
+  saveDraftToLocal();
+  renderTemplateAddon();
+  if (document.getElementById('tplAutoSync')?.checked) {
+    if (type === 'ko') executeKOTemplateNow(true);
+    else executeMapelTemplateNow(true);
+  }
+}
+function stepMapelLoad(idx, cls, delta) {
+  const cur = Number(TEACHING_LOAD[idx]?.loads?.[cls]) || 0;
+  setMapelLoad(idx, cls, cur + delta);
+}
+function setMapelLoad(idx, cls, val) {
+  const n = Math.max(0, parseInt(val, 10) || 0);
+  if (n === 0) delete TEACHING_LOAD[idx].loads[cls];
+  else TEACHING_LOAD[idx].loads[cls] = n;
+  afterTplMutation('mapel');
+}
+function addTeacherMapelRow() {
+  const guru = document.getElementById('newTplGuru').value;
+  const mapel = document.getElementById('newTplMapel').value;
+  const existing = TEACHING_LOAD.find(x => x.guru === guru && x.mapel === mapel);
+  if (existing) { showToast(`ℹ️ Baris ${guru} - ${mapel} sudah ada.`); return; }
+  TEACHING_LOAD.push({ guru, mapel, loads: { 'VII A': 2 } });
+  afterTplMutation('mapel');
+  showToast(`➕ Baris mapel ${guru} (${mapel}) ditambahkan.`);
+}
+function removeMapelRow(idx) {
+  TEACHING_LOAD.splice(idx, 1);
+  afterTplMutation('mapel');
+}
+function stepKOLoad(gCode, cls, delta) {
+  const cur = Number(KO_QUOTA[gCode]?.[cls]) || 0;
+  setKOLoad(gCode, cls, cur + delta);
+}
+function setKOLoad(gCode, cls, val) {
+  const n = Math.max(0, Math.min(4, parseInt(val, 10) || 0));
+  if (!KO_QUOTA[gCode]) KO_QUOTA[gCode] = {};
+  if (n === 0) delete KO_QUOTA[gCode][cls];
+  else KO_QUOTA[gCode][cls] = n;
+  afterTplMutation('ko');
+}
+function clearTeacherKO(gCode) {
+  delete KO_QUOTA[gCode];
+  afterTplMutation('ko');
+}
+function executeMapelTemplateNow(silent = false) {
+  autoGenerateSchedule(false);
+  if (!silent) showToast('▶️ Template Mapel per guru dieksekusi ke jadwal.');
+}
+function executeKOTemplateNow(silent = false) {
+  const allSlots = getAllSlots();
+  const busy = {};
+  allSlots.forEach(s => {
+    busy[s.day] = busy[s.day] || {};
+    busy[s.day][s.jp] = new Set();
+    CLASSES.forEach(c => {
+      const v = scheduleData[s.day][s.jp][c];
+      if (v && !isKOSlot(v)) {
+        const g = extractTeacherCode(v);
+        if (g) busy[s.day][s.jp].add(g);
+      }
+      if (isKOSlot(v)) scheduleData[s.day][s.jp][c] = "";
+    });
+  });
+
+  CLASSES.forEach(c => {
+    let koPlaced = 0;
+    const quotaList = [];
+    Object.entries(KO_QUOTA).forEach(([gCode, clsObj]) => {
+      const n = Number(clsObj?.[c] || 0);
+      for (let i = 0; i < n; i++) quotaList.push(gCode);
+    });
+    for (const gCode of quotaList) {
+      if (koPlaced >= MAX_KO_PER_CLASS) break;
+      let placed = false;
+      for (const d of SCHEDULE_STRUCTURE) {
+        const adj = findAdjacentKOSlot(scheduleData, d.day, c, gCode, busy, false);
+        if (adj) {
+          scheduleData[adj.day][adj.jp][c] = `KO-${gCode}`;
+          busy[adj.day][adj.jp].add(gCode);
+          koPlaced++; placed = true; break;
+        }
+      }
+      if (!placed) {
+        for (const s of allSlots) {
+          if (scheduleData[s.day][s.jp][c] === "" && !busy[s.day][s.jp].has(gCode)) {
+            scheduleData[s.day][s.jp][c] = `KO-${gCode}`;
+            busy[s.day][s.jp].add(gCode);
+            koPlaced++; break;
+          }
+        }
+      }
+    }
+    for (const s of allSlots) {
+      if (scheduleData[s.day][s.jp][c] === "") scheduleData[s.day][s.jp][c] = "KO";
+    }
+  });
+  renderSchedule();
+  if (!silent) showToast('🔗 Template KO per guru dieksekusi ke jadwal.');
+}
+function executeBothTemplatesAndBalance() {
+  autoGenerateSchedule(false);
+  balanceTeachersToFiveDays();
+  showToast('⚡ Template Mapel & KO dieksekusi + diratakan (JP/5).');
+}
+
+function openTeacherSummaryModal() {
+  const matrix = getTeacherDayMapelMatrix(scheduleData);
+  document.getElementById('teacherSummaryMeta').textContent = `Rumus target harian = Total Mapel ÷ 5 (pembulatan hampir rata ke 5 hari kerja).`;
+  document.getElementById('teacherSummaryBody').innerHTML = GURU.map(g => {
+    const m = matrix[g.code];
+    const info = getTeacherDailyTargets(g.code);
+    const dayVals = DAYS.map(d => m[d]);
+    const dev = Math.max(...dayVals) - Math.min(...dayVals);
+    const devCls = dev <= 1 ? 'diff-ok' : 'diff-over';
+    return `<tr>
+      <td><strong>${g.code}</strong></td><td class="left">${g.name}</td>
+      <td>${m.totalMapel}</td><td>${m.ko}</td><td><strong>${info.avg.toFixed(1)}</strong></td>
+      <td>${m.SENIN}</td><td>${m.SELASA}</td><td>${m.RABU}</td><td>${m.KAMIS}</td><td>${m.JUMAT}</td>
+      <td class="${devCls}">${dev}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('teacherSummaryModal').style.display = 'flex';
+}
+function closeTeacherSummaryModal() { document.getElementById('teacherSummaryModal').style.display = 'none'; }
+
+function handleExcelImport(event) {
+  const file = event.target.files[0]; if (!file || typeof XLSX === 'undefined') return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+      const jtmSheet = wb.Sheets['Pembagian_Jam'] || wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(jtmSheet, {defval:0});
+      const newLoad = [];
+      rows.forEach(row => {
+        const norm = {}; Object.keys(row).forEach(k => norm[k.toString().trim().toUpperCase()] = row[k]);
+        const guru = String(norm['KODE_GURU']||norm['GURU']||'').trim().toUpperCase();
+        let mapel = String(norm['KODE_MAPEL']||norm['MAPEL']||'').trim().toUpperCase();
+        if (/^\d$/.test(mapel)) mapel = '0' + mapel;
+        if (!VALID_GURU.has(guru) || !VALID_MAPEL.has(mapel)) return;
+        const loads = {};
+        CLASSES.forEach(c => { const val = parseInt(norm[c] ?? norm[c.replace(' ','')] ?? 0, 10); if (!isNaN(val) && val > 0) loads[c] = val; });
+        if (Object.keys(loads).length) newLoad.push({guru, mapel, loads});
+      });
+      if (newLoad.length) { TEACHING_LOAD = newLoad; autoGenerateSchedule(true); renderTemplateAddon(); }
+    } catch (_) { showToast('❌ Gagal membaca Excel.'); }
+    event.target.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+function downloadTemplateExcel() {
+  if (typeof XLSX === 'undefined') return;
+  const wb = XLSX.utils.book_new();
+  const rows = TEACHING_LOAD.map(it => { const o={KODE_GURU:it.guru,KODE_MAPEL:it.mapel}; CLASSES.forEach(c=>o[c]=it.loads[c]||0); return o; });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Pembagian_Jam');
+  XLSX.writeFile(wb, 'Template_Pembagian_Guru.xlsx');
+}
+function exportToExcel() {
+  if (typeof XLSX === 'undefined') return;
+  const wb = XLSX.utils.table_to_book(document.getElementById('jadwalTable'), {sheet:'Jadwal'});
+  XLSX.writeFile(wb, 'Jadwal_Pembelajaran_Rata_JP5.xlsx');
+}
+function openKOModal() {
+  koQuickDay.onchange = populateQuickJP; populateQuickJP();
+  koQuickClass.innerHTML = CLASSES.map(c=>`<option value="${c}">${c}</option>`).join('');
+  koQuickGuru.innerHTML = `<option value="">-- KO saja --</option>` + GURU.map(g=>`<option value="${g.code}">${g.code} - ${g.name}</option>`).join('');
+  renderKOTable(); document.getElementById('koModal').style.display = 'flex';
+}
+function closeKOModal() { document.getElementById('koModal').style.display = 'none'; }
+function populateQuickJP() {
+  const d = SCHEDULE_STRUCTURE.find(x => x.day === koQuickDay.value);
+  koQuickJP.innerHTML = d.rows.filter(r=>!r.activity).map(r=>`<option value="${r.jp}">JP ${r.jp}</option>`).join('');
+}
+function renderKOTable() {
+  const list = [];
+  SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => { if (!r.activity) CLASSES.forEach(c => { const v = scheduleData[d.day][r.jp][c]; if (isKOSlot(v)) list.push({day:d.day,jp:r.jp,waktu:r.waktu,cls:c,guru:extractTeacherCode(v)}); }); }));
+  koTableBody.innerHTML = list.map(it => {
+    const opts = `<option value="">-- KO saja --</option>` + GURU.map(g=>`<option value="${g.code}" ${g.code===it.guru?'selected':''}>${g.code} - ${g.name}</option>`).join('');
+    return `<tr data-day="${it.day}" data-jp="${it.jp}" data-cls="${it.cls}"><td>${it.day}</td><td>JP ${it.jp}</td><td>${it.waktu}</td><td><strong>${it.cls}</strong></td><td class="left"><select class="ko-guru-select">${opts}</select></td><td><button class="btn-warn" onclick="removeKOSlot('${it.day}','${it.jp}','${it.cls}')">Hapus</button></td></tr>`;
+  }).join('');
+  koCountInfo.textContent = `Total KO: ${list.length} slot`;
+}
+function addQuickKO() {
+  const day=koQuickDay.value, jp=koQuickJP.value, cls=koQuickClass.value, guru=koQuickGuru.value;
+  if (!isKOSlot(scheduleData[day][jp][cls]) && (getKOStatsByClass()[cls]||0) >= MAX_KO_PER_CLASS) { showToast(`⚠️ ${cls} sudah 4 JP KO!`); return; }
+  scheduleData[day][jp][cls] = guru ? `KO-${guru}` : 'KO';
+  renderKOTable(); renderSchedule();
+}
+function removeKOSlot(day,jp,cls) { scheduleData[day][jp][cls]=""; renderKOTable(); renderSchedule(); }
+function saveKOAssignments() {
+  document.querySelectorAll('#koTableBody tr').forEach(tr => {
+    const g = tr.querySelector('.ko-guru-select').value;
+    scheduleData[tr.dataset.day][tr.dataset.jp][tr.dataset.cls] = g ? `KO-${g}` : 'KO';
+  });
+  closeKOModal(); renderSchedule(); showToast('🎯 KO tersimpan.');
+}
+function openSettingsModal() { document.getElementById('settingsModal').style.display = 'flex'; }
+function closeSettingsModal() { document.getElementById('settingsModal').style.display = 'none'; }
+function syncDateText() {
+  const v = inputTanggalDate.value; if (!v) return;
+  const [y,m,d] = v.split('-');
+  const bln = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  inputTanggalText.value = `${parseInt(d,10)} ${bln[parseInt(m,10)-1]} ${y}`;
+}
+function saveSettings() {
+  document.querySelectorAll('.sync-sekolah').forEach(el => el.textContent = inputSekolah.value.trim());
+  document.querySelectorAll('.sync-sekolah-upper').forEach(el => el.textContent = inputSekolah.value.trim().toUpperCase());
+  document.querySelectorAll('.sync-ta').forEach(el => el.textContent = inputTA.value.trim());
+  sigPlace.textContent = inputTempat.value.trim(); sigDate.textContent = inputTanggalText.value.trim();
+  closeSettingsModal(); renderSchedule();
+}
+function openModal(day,jp,cls) {
+  editingSlot = {day,jp,cls}; modalTitle.textContent = `Edit ${day} - JP ${jp} - ${cls}`;
+  const cur = scheduleData[day][jp][cls];
+  if (cur==='KO') { editMapel.value='KO'; editGuru.value=''; }
+  else if (cur && cur.startsWith('KO-')) { editMapel.value='KO'; editGuru.value=cur.split('-')[1]; }
+  else if (cur && cur.includes('-')) { const [m,g]=cur.split('-'); editMapel.value=m; editGuru.value=g; }
+  editModal.style.display = 'flex';
+}
+function closeModal() { editModal.style.display = 'none'; }
+function saveModalSlot() {
+  if (!editingSlot) return;
+  scheduleData[editingSlot.day][editingSlot.jp][editingSlot.cls] = editGuru.value ? `${editMapel.value}-${editGuru.value}` : editMapel.value;
+  closeModal(); renderSchedule();
+}
+function clearModalSlot() { if (!editingSlot) return; scheduleData[editingSlot.day][editingSlot.jp][editingSlot.cls]=""; closeModal(); renderSchedule(); }
+
+function printPDF() { document.body.classList.remove('print-teacher-mode'); window.print(); }
+function buildTeacherGuideHTML(g) {
+  const sekolah = document.querySelector('.sync-sekolah').textContent, ta = document.querySelector('.sync-ta').textContent;
+  const getM = code => MAPEL.find(x=>x.code===code)?.name || code;
+  let total=0, ko=0, rows='';
+  SCHEDULE_STRUCTURE.forEach(d => {
+    const tRows = d.rows.filter(r=>!r.activity);
+    tRows.forEach((r,idx) => {
+      let fc='', fm='';
+      for (const c of CLASSES) {
+        const v = scheduleData[d.day][r.jp][c];
+        if (extractTeacherCode(v) === g.code) {
+          fc = c; fm = v.startsWith('KO-') ? 'Kokurikuler G7KAIH (KO)' : getM(v.split('-')[0]);
+          if (v.startsWith('KO-')) ko++; total++; break;
+        }
+      }
+      rows += `<tr>${idx===0?`<td rowspan="${tRows.length}" class="hari-cell hari-${d.day}">${d.day}</td>`:''}<td>${r.jp}</td><td>${r.waktu}</td><td class="${fc?'tg-filled':'tg-empty'}">${fc||'-'}</td><td class="${fc?'tg-filled':'tg-empty'}" style="text-align:left;">${fm||'-'}</td></tr>`;
+    });
+  });
+  return `<div class="teacher-guide-page"><div class="tg-header"><h2>PANDUAN JADWAL MENGAJAR — ${sekolah.toUpperCase()}</h2><p>TA ${ta}</p></div><div class="tg-meta"><span>${g.name} (${g.code})</span><span>Mengajar: ${total-ko} • KO: ${ko} • Total: ${total} JP</span></div><table class="tg-table"><thead><tr><th>HARI</th><th>JP</th><th>WAKTU</th><th>KELAS</th><th>MAPEL</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function triggerTeacherPrint(html) {
+  teacherPrintArea.innerHTML = html; document.body.classList.add('print-teacher-mode'); window.print();
+  setTimeout(()=>document.body.classList.remove('print-teacher-mode'), 500);
+}
+function printSingleTeacher() {
+  const g = GURU.find(x=>x.code===highlightTeacher.value);
+  if (!g) { showToast('⚠️ Pilih guru di "Sorot Guru".'); return; }
+  triggerTeacherPrint(buildTeacherGuideHTML(g));
+}
+function printAllTeachers() { triggerTeacherPrint(GURU.map(buildTeacherGuideHTML).join('')); }
+
+renderLegends();
+if (!loadDraftFromLocal()) autoGenerateSchedule(false);
+else renderSchedule();
+renderTemplateAddon();
+</script>
+</body>
+</html>
