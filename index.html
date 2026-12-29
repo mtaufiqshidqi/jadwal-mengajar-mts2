@@ -98,7 +98,7 @@
   .diff-over { color: #991b1b; font-weight: 700; background: #fee2e2; }
   .diff-under { color: #92400e; font-weight: 700; background: #fef3c7; }
 
-  /* ===== ADD-ON: TEMPLATE EKSEKUSI LANGSUNG (TANPA MENGUBAH APLIKASI ASLI) ===== */
+  /* ===== ADD-ON: TEMPLATE EKSEKUSI LANGSUNG ===== */
   .tpl-addon-panel {
     background: var(--card); border: 2px solid #0f766e; border-radius: 10px;
     padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 3px 10px rgba(15,118,110,0.08);
@@ -133,6 +133,17 @@
   }
   .step-inp.has-val { background: #dcfce7; border-color: #16a34a; color: #14532d; }
   .step-inp.ko-val { background: #fef9c3; border-color: #ca8a04; color: #854d0e; }
+
+  /* ===== MASTER DATA EDITOR (BARU) ===== */
+  .master-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 980px) { .master-grid { grid-template-columns: 1fr; } }
+  .master-card { border: 1px solid #99f6e4; border-radius: 8px; background: #fff; overflow: hidden; }
+  .master-card-head { background: #0f766e; color: #fff; padding: 7px 10px; font-weight: 700; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .master-add-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: #f8fafc; border-bottom: 1px solid #cbd5e1; }
+  .master-add-bar input { padding: 5px 8px; border: 1px solid #94a3b8; border-radius: 5px; font-size: 11.5px; }
+  .master-inp { width: 100%; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 11.5px; }
+  .master-inp:focus { border-color: #2563eb; background: #fef9c3; outline: none; }
+  .master-inp-code { width: 62px; text-align: center; font-weight: 700; text-transform: uppercase; }
 
   .print-area { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
   .print-header { text-align: center; margin-bottom: 12px; border-bottom: 2px solid #1e293b; padding-bottom: 8px; }
@@ -272,19 +283,20 @@
   </div>
 </div>
 
-<!-- ===== ADD-ON: TEMPLATE MATA PELAJARAN & KO PER GURU (EKSEKUSI LANGSUNG) ===== -->
+<!-- ===== ADD-ON: TEMPLATE EKSEKUSI LANGSUNG: MASTER DATA, MAPEL & KO PER GURU ===== -->
 <div class="tpl-addon-panel" id="templateAddonPanel">
   <div class="tpl-addon-header">
-    <h2>🧩 Template Eksekusi Langsung: Mata Pelajaran &amp; KO Setiap Guru</h2>
+    <h2>🧩 Template Eksekusi Langsung: Master Guru/Mapel, Jam Pelajaran &amp; KO</h2>
     <div class="tpl-tabs">
       <button type="button" class="tpl-tab-btn active" id="tabMapelTpl" onclick="switchTplTab('mapel')">📚 Template Mapel per Guru</button>
       <button type="button" class="tpl-tab-btn" id="tabKoTpl" onclick="switchTplTab('ko')">🎯 Template KO per Guru</button>
+      <button type="button" class="tpl-tab-btn" id="tabMasterTpl" onclick="switchTplTab('master')">🧑‍🏫 Edit Master Guru &amp; Mapel</button>
       <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:11px;" onclick="toggleTplPanel()" id="btnToggleTplPanel">Sembunyikan</button>
     </div>
   </div>
 
   <div id="tplBody">
-    <div class="tpl-toolbar">
+    <div class="tpl-toolbar" id="tplNormalToolbar">
       <div class="tpl-toolbar-left">
         <label style="display:flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; cursor:pointer;">
           <input type="checkbox" id="tplAutoSync" checked> Auto-Eksekusi ke Jadwal saat +/-
@@ -335,6 +347,62 @@
         <tbody id="tplKoBody"></tbody>
         <tfoot id="tplKoFoot"></tfoot>
       </table>
+    </div>
+
+    <!-- ===== BARU: TAB EDIT MASTER GURU & MAPEL LANGSUNG ===== -->
+    <div id="tplMasterView" style="display:none;">
+      <div class="tpl-toolbar" style="margin-bottom:10px;">
+        <div class="tpl-toolbar-left" style="font-size:11.5px; color:#0f766e;">
+          💡 <strong>Ubah Kode/Nama Guru atau Mapel langsung di tabel bawah</strong> — perubahan kode otomatis memperbarui jadwal, legenda, dropdown, pembagian jam, dan kuota KO.
+        </div>
+        <div class="tpl-toolbar-right">
+          <button type="button" class="btn-balance" style="padding:6px 11px; font-size:11px;" onclick="executeBothTemplatesAndBalance()">⚡ Terapkan &amp; Eksekusi Jadwal</button>
+        </div>
+      </div>
+
+      <div class="master-grid">
+        <!-- MASTER GURU -->
+        <div class="master-card">
+          <div class="master-card-head">
+            <span>👨‍🏫 Master Kode &amp; Nama Guru</span>
+            <span id="masterGuruCount">0 Guru</span>
+          </div>
+          <div class="master-add-bar">
+            <input type="text" id="addGuruCode" placeholder="Kode (cth: AB)" maxlength="5" style="width:95px; text-transform:uppercase;">
+            <input type="text" id="addGuruName" placeholder="Nama Lengkap Guru..." style="flex:1; min-width:150px;">
+            <button type="button" class="btn-primary" style="padding:5px 10px;" onclick="addMasterGuru()">+ Tambah Guru</button>
+          </div>
+          <div class="tpl-table-wrap" style="max-height:310px; border:none; border-radius:0;">
+            <table class="tpl-grid">
+              <thead>
+                <tr><th style="width:74px;">Kode</th><th class="left">Nama Guru (Klik untuk Edit)</th><th style="width:65px;">Aksi</th></tr>
+              </thead>
+              <tbody id="masterGuruBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MASTER MAPEL -->
+        <div class="master-card">
+          <div class="master-card-head">
+            <span>📘 Master Kode &amp; Nama Mata Pelajaran</span>
+            <span id="masterMapelCount">0 Mapel</span>
+          </div>
+          <div class="master-add-bar">
+            <input type="text" id="addMapelCode" placeholder="Kode (cth: 16)" maxlength="4" style="width:95px; text-transform:uppercase;">
+            <input type="text" id="addMapelName" placeholder="Nama Mata Pelajaran..." style="flex:1; min-width:150px;">
+            <button type="button" class="btn-primary" style="padding:5px 10px;" onclick="addMasterMapel()">+ Tambah Mapel</button>
+          </div>
+          <div class="tpl-table-wrap" style="max-height:310px; border:none; border-radius:0;">
+            <table class="tpl-grid">
+              <thead>
+                <tr><th style="width:74px;">Kode</th><th class="left">Nama Mata Pelajaran (Klik untuk Edit)</th><th style="width:65px;">Aksi</th></tr>
+              </thead>
+              <tbody id="masterMapelBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -565,7 +633,7 @@ const DAYS = ['SENIN','SELASA','RABU','KAMIS','JUMAT'];
 const MAX_DAILY_TEACHER_JP = 3;
 const MAX_KO_PER_CLASS = 4;
 
-const MAPEL = [
+const DEFAULT_MAPEL = [
   {code:'01',name:"Al Qur'an Hadist"},{code:'02',name:"Aqidah Akhlak"},{code:'03',name:"Fiqih"},
   {code:'04',name:"SKI"},{code:'05',name:"Bahasa Arab"},{code:'06',name:"Pendidikan Pancasila"},
   {code:'07',name:"Bahasa Indonesia"},{code:'08',name:"Bahasa Inggris"},{code:'09',name:"Matematika"},
@@ -574,7 +642,7 @@ const MAPEL = [
   {code:'KO',name:"Kokurikuler G7KAIH"}
 ];
 
-const GURU = [
+const DEFAULT_GURU = [
   {code:'FZ',name:"Fauziah, S.Pd.I"},{code:'KH',name:"Kholisah, S.Ag"},{code:'SZ',name:"Saziah, S.Ag"},
   {code:'KA',name:"Khairil Anwar Syam, S.Si"},{code:'AZ',name:"Azizah, S.Pd.I"},{code:'GY',name:"Giyanto, S.Pd"},
   {code:'JA',name:"Jon Aswin Bahar, SH"},{code:'KD',name:"Khodijah, S.Ag"},{code:'ER',name:"Ernawati, S.Ag"},
@@ -584,8 +652,15 @@ const GURU = [
   {code:'IN',name:"Iin Safitri, S.Pd"},{code:'MS',name:"Masita Wahdia Putri, S.Pd"}
 ];
 
-const VALID_GURU = new Set(GURU.map(g => g.code));
-const VALID_MAPEL = new Set(MAPEL.map(m => m.code));
+let MAPEL = JSON.parse(JSON.stringify(DEFAULT_MAPEL));
+let GURU = JSON.parse(JSON.stringify(DEFAULT_GURU));
+let VALID_GURU = new Set(GURU.map(g => g.code));
+let VALID_MAPEL = new Set(MAPEL.map(m => m.code));
+function rebuildValidSets() {
+  VALID_GURU = new Set(GURU.map(g => g.code));
+  VALID_MAPEL = new Set(MAPEL.map(m => m.code));
+}
+
 const CLASSES = ['VII A','VII B','VII C','VII D','VIII A','VIII B','VIII C','VIII D','IX A','IX B','IX C','IX D'];
 
 const SCHEDULE_STRUCTURE = [
@@ -747,7 +822,7 @@ function getTeacherDayMapelMatrix(dataObj = scheduleData) {
 function saveDraftToLocal() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      scheduleData, TEACHING_LOAD, KO_QUOTA,
+      scheduleData, TEACHING_LOAD, KO_QUOTA, GURU, MAPEL,
       fillEmptyWithKO: document.getElementById('fillEmptyWithKO').checked,
       enableBalanceFiveDays: document.getElementById('enableBalanceFiveDays').checked,
       sekolah: document.querySelector('.sync-sekolah')?.textContent || '',
@@ -764,6 +839,10 @@ function loadDraftFromLocal() {
     const p = JSON.parse(raw);
     if (!p.scheduleData) return false;
     scheduleData = p.scheduleData;
+    if (Array.isArray(p.GURU) && p.GURU.length) GURU = p.GURU;
+    if (Array.isArray(p.MAPEL) && p.MAPEL.length) MAPEL = p.MAPEL;
+    rebuildValidSets();
+    renderLegends();
     if (Array.isArray(p.TEACHING_LOAD) && p.TEACHING_LOAD.length) TEACHING_LOAD = p.TEACHING_LOAD;
     if (p.KO_QUOTA && typeof p.KO_QUOTA === 'object') KO_QUOTA = p.KO_QUOTA;
     if (typeof p.fillEmptyWithKO === 'boolean') document.getElementById('fillEmptyWithKO').checked = p.fillEmptyWithKO;
@@ -780,6 +859,10 @@ function loadDraftFromLocal() {
 }
 function resetDefaultDraft() {
   localStorage.removeItem(STORAGE_KEY);
+  GURU = JSON.parse(JSON.stringify(DEFAULT_GURU));
+  MAPEL = JSON.parse(JSON.stringify(DEFAULT_MAPEL));
+  rebuildValidSets();
+  renderLegends();
   TEACHING_LOAD = JSON.parse(JSON.stringify(DEFAULT_TEACHING_LOAD));
   KO_QUOTA = JSON.parse(JSON.stringify(DEFAULT_KO_QUOTA));
   selectedUnplacedItem = null;
@@ -787,7 +870,7 @@ function resetDefaultDraft() {
   renderTemplateAddon();
 }
 function exportBackupJSON() {
-  const blob = new Blob([localStorage.getItem(STORAGE_KEY) || JSON.stringify({scheduleData,TEACHING_LOAD,KO_QUOTA})], {type:'application/json'});
+  const blob = new Blob([localStorage.getItem(STORAGE_KEY) || JSON.stringify({scheduleData,TEACHING_LOAD,KO_QUOTA,GURU,MAPEL})], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Backup_Jadwal_MTsN2_Rata_JP5.json'; a.click();
 }
 function importBackupJSON(e) {
@@ -883,7 +966,6 @@ function alignKOToTeachers() {
 }
 
 function balanceTeachersToFiveDays() {
-  const allSlots = getAllSlots();
   let moves = 0;
   for (let pass = 0; pass < 40; pass++) {
     let improved = false;
@@ -1008,8 +1090,8 @@ function getMonitorStats() {
   MAPEL.forEach(m => { targetMapel[m.code] = 0; targetMatrix[m.code] = {}; CLASSES.forEach(c => targetMatrix[m.code][c] = 0); });
   TEACHING_LOAD.forEach(item => Object.entries(item.loads).forEach(([cls, hrs]) => {
     const h = Number(hrs) || 0;
-    targetClass[cls] += h; targetMapel[item.mapel] += h;
-    if (targetMatrix[item.mapel]) targetMatrix[item.mapel][cls] += h;
+    targetClass[cls] += h; targetMapel[item.mapel] = (targetMapel[item.mapel] || 0) + h;
+    if (targetMatrix[item.mapel]) targetMatrix[item.mapel][cls] = (targetMatrix[item.mapel][cls] || 0) + h;
   }));
   const actualClassMapel = {}, actualClassKO = {}, actualMapel = {}, actualMatrix = {};
   CLASSES.forEach(c => { actualClassMapel[c] = 0; actualClassKO[c] = 0; });
@@ -1230,6 +1312,7 @@ function runSingleGenerationAttempt() {
 
   const unplacedSingles = [];
   tasks.forEach(t => {
+    if (!dailyMapelCount[t.guru]) dailyMapelCount[t.guru] = {SENIN:0,SELASA:0,RABU:0,KAMIS:0,JUMAT:0};
     const { targets } = getTeacherDailyTargets(t.guru);
     const orderedDays = [...SCHEDULE_STRUCTURE].sort((a, b) => {
       const curA = dailyMapelCount[t.guru][a.day];
@@ -1310,14 +1393,19 @@ function autoGenerateSchedule(notify=false) {
   if (notify) showToast(`⚡ Jadwal digenerate (antrean: ${best.unplaced} JP, total deviasi JP/5: ${best.devScore}).`);
 }
 
-/* ================= ADD-ON LOGIC: TEMPLATE MATA PELAJARAN & KO PER GURU ================= */
+/* ================= ADD-ON LOGIC: TEMPLATE MAPEL, KO & MASTER DATA ================= */
 function switchTplTab(tab) {
   activeTplTab = tab;
   document.getElementById('tabMapelTpl').classList.toggle('active', tab === 'mapel');
   document.getElementById('tabKoTpl').classList.toggle('active', tab === 'ko');
+  document.getElementById('tabMasterTpl').classList.toggle('active', tab === 'master');
+
+  document.getElementById('tplNormalToolbar').style.display = tab === 'master' ? 'none' : 'flex';
   document.getElementById('tplMapelView').style.display = tab === 'mapel' ? 'block' : 'none';
   document.getElementById('tplKoView').style.display = tab === 'ko' ? 'block' : 'none';
+  document.getElementById('tplMasterView').style.display = tab === 'master' ? 'block' : 'none';
   document.getElementById('tplAddMapelControls').style.display = tab === 'mapel' ? 'inline-flex' : 'none';
+  if (tab === 'master') renderMasterEditors();
 }
 function toggleTplPanel() {
   const body = document.getElementById('tplBody');
@@ -1326,12 +1414,162 @@ function toggleTplPanel() {
   body.style.display = hidden ? 'block' : 'none';
   btn.textContent = hidden ? 'Sembunyikan' : 'Tampilkan';
 }
+
+function renderMasterEditors() {
+  document.getElementById('masterGuruCount').textContent = `${GURU.length} Guru`;
+  document.getElementById('masterGuruBody').innerHTML = GURU.map((g, idx) => `
+    <tr>
+      <td><input type="text" class="master-inp master-inp-code" maxlength="5" value="${g.code}" onchange="updateMasterGuruCode(${idx}, this.value)"></td>
+      <td class="left"><input type="text" class="master-inp" value="${g.name.replace(/"/g,'&quot;')}" onchange="updateMasterGuruName(${idx}, this.value)"></td>
+      <td><button type="button" class="btn-warn" style="padding:3px 7px; font-size:10px;" onclick="deleteMasterGuru(${idx})">Hapus</button></td>
+    </tr>
+  `).join('');
+
+  const nonKO = MAPEL.map((m, idx) => ({ m, idx })).filter(x => x.m.code !== 'KO');
+  document.getElementById('masterMapelCount').textContent = `${nonKO.length} Mapel (+ KO)`;
+  document.getElementById('masterMapelBody').innerHTML = nonKO.map(({ m, idx }) => `
+    <tr>
+      <td><input type="text" class="master-inp master-inp-code" maxlength="4" value="${m.code}" onchange="updateMasterMapelCode(${idx}, this.value)"></td>
+      <td class="left"><input type="text" class="master-inp" value="${m.name.replace(/"/g,'&quot;')}" onchange="updateMasterMapelName(${idx}, this.value)"></td>
+      <td><button type="button" class="btn-warn" style="padding:3px 7px; font-size:10px;" onclick="deleteMasterMapel(${idx})">Hapus</button></td>
+    </tr>
+  `).join('');
+}
+
+function updateMasterGuruCode(idx, newRaw) {
+  const oldCode = GURU[idx].code;
+  const newCode = String(newRaw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!newCode) { showToast('⚠️ Kode guru tidak boleh kosong.'); renderMasterEditors(); return; }
+  if (newCode === oldCode) return;
+  if (GURU.some((g, i) => i !== idx && g.code === newCode)) {
+    showToast(`⚠️ Kode guru "${newCode}" sudah dipakai.`);
+    renderMasterEditors();
+    return;
+  }
+  GURU[idx].code = newCode;
+  rebuildValidSets();
+  TEACHING_LOAD.forEach(it => { if (it.guru === oldCode) it.guru = newCode; });
+  if (KO_QUOTA[oldCode]) { KO_QUOTA[newCode] = KO_QUOTA[oldCode]; delete KO_QUOTA[oldCode]; }
+  getAllSlots().forEach(s => {
+    CLASSES.forEach(c => {
+      const v = scheduleData[s.day]?.[s.jp]?.[c];
+      if (!v) return;
+      if (v === `KO-${oldCode}`) scheduleData[s.day][s.jp][c] = `KO-${newCode}`;
+      else if (v.includes('-') && v.split('-')[1] === oldCode) scheduleData[s.day][s.jp][c] = `${v.split('-')[0]}-${newCode}`;
+    });
+  });
+  if (activeHighlight === oldCode) activeHighlight = newCode;
+  saveDraftToLocal(); renderLegends(); renderTemplateAddon(); renderSchedule(); renderMasterEditors();
+  showToast(`✅ Kode guru "${oldCode}" diubah menjadi "${newCode}" & disinkronkan.`);
+}
+
+function updateMasterGuruName(idx, newName) {
+  const nm = String(newName || '').trim();
+  if (!nm) { showToast('⚠️ Nama guru tidak boleh kosong.'); renderMasterEditors(); return; }
+  GURU[idx].name = nm;
+  saveDraftToLocal(); renderLegends(); renderTemplateAddon(); renderSchedule();
+  showToast(`✅ Nama guru ${GURU[idx].code} diperbarui.`);
+}
+
+function addMasterGuru() {
+  const code = document.getElementById('addGuruCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const name = document.getElementById('addGuruName').value.trim();
+  if (!code || !name) { showToast('⚠️ Isi Kode dan Nama Guru.'); return; }
+  if (GURU.some(g => g.code === code)) { showToast(`⚠️ Kode guru "${code}" sudah ada.`); return; }
+  GURU.push({ code, name });
+  rebuildValidSets();
+  document.getElementById('addGuruCode').value = '';
+  document.getElementById('addGuruName').value = '';
+  saveDraftToLocal(); renderLegends(); renderTemplateAddon(); renderMasterEditors();
+  showToast(`➕ Guru ${code} - ${name} ditambahkan.`);
+}
+
+function deleteMasterGuru(idx) {
+  const g = GURU[idx];
+  if (!confirm(`Hapus guru "${g.code} - ${g.name}" dari master, pembagian jam, dan kuota KO?`)) return;
+  GURU.splice(idx, 1);
+  rebuildValidSets();
+  TEACHING_LOAD = TEACHING_LOAD.filter(it => it.guru !== g.code);
+  delete KO_QUOTA[g.code];
+  getAllSlots().forEach(s => {
+    CLASSES.forEach(c => {
+      const v = scheduleData[s.day]?.[s.jp]?.[c];
+      if (v && extractTeacherCode(v) === g.code) scheduleData[s.day][s.jp][c] = isKOSlot(v) ? 'KO' : '';
+    });
+  });
+  saveDraftToLocal(); renderLegends(); renderTemplateAddon(); renderSchedule(); renderMasterEditors();
+  showToast(`🗑️ Guru ${g.code} dihapus.`);
+}
+
+function updateMasterMapelCode(idx, newRaw) {
+  const oldCode = MAPEL[idx].code;
+  let newCode = String(newRaw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (/^\d$/.test(newCode)) newCode = '0' + newCode;
+  if (!newCode || newCode === 'KO') { showToast('⚠️ Kode mapel tidak valid.'); renderMasterEditors(); return; }
+  if (newCode === oldCode) return;
+  if (MAPEL.some((m, i) => i !== idx && m.code === newCode)) {
+    showToast(`⚠️ Kode mapel "${newCode}" sudah dipakai.`);
+    renderMasterEditors();
+    return;
+  }
+  MAPEL[idx].code = newCode;
+  rebuildValidSets();
+  TEACHING_LOAD.forEach(it => { if (it.mapel === oldCode) it.mapel = newCode; });
+  getAllSlots().forEach(s => {
+    CLASSES.forEach(c => {
+      const v = scheduleData[s.day]?.[s.jp]?.[c];
+      if (v && v.includes('-') && v.split('-')[0] === oldCode) scheduleData[s.day][s.jp][c] = `${newCode}-${v.split('-')[1]}`;
+    });
+  });
+  saveDraftToLocal(); renderLegends(); renderTemplateAddon(); renderSchedule(); renderMasterEditors();
+  showToast(`✅ Kode mapel "${oldCode}" diubah menjadi "${newCode}" & disinkronkan.`);
+}
+
+function updateMasterMapelName(idx, newName) {
+  const nm = String(newName || '').trim();
+  if (!nm) { showToast('⚠️ Nama mapel tidak boleh kosong.'); renderMasterEditors(); return; }
+  MAPEL[idx].name = nm;
+  saveDraftToLocal(); renderLegends(); renderTemplateAddon(); renderSchedule();
+  showToast(`✅ Nama mapel ${MAPEL[idx].code} diperbarui.`);
+}
+
+function addMasterMapel() {
+  let code = document.getElementById('addMapelCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const name = document.getElementById('addMapelName').value.trim();
+  if (/^\d$/.test(code)) code = '0' + code;
+  if (!code || !name) { showToast('⚠️ Isi Kode dan Nama Mapel.'); return; }
+  if (MAPEL.some(m => m.code === code)) { showToast(`⚠️ Kode mapel "${code}" sudah ada.`); return; }
+  const koIdx = MAPEL.findIndex(m => m.code === 'KO');
+  if (koIdx >= 0) MAPEL.splice(koIdx, 0, { code, name });
+  else MAPEL.push({ code, name });
+  rebuildValidSets();
+  document.getElementById('addMapelCode').value = '';
+  document.getElementById('addMapelName').value = '';
+  saveDraftToLocal(); renderLegends(); renderTemplateAddon(); renderMasterEditors();
+  showToast(`➕ Mapel ${code} - ${name} ditambahkan.`);
+}
+
+function deleteMasterMapel(idx) {
+  const m = MAPEL[idx];
+  if (!confirm(`Hapus mapel "${m.code} - ${m.name}" dari master dan pembagian jam?`)) return;
+  MAPEL.splice(idx, 1);
+  rebuildValidSets();
+  TEACHING_LOAD = TEACHING_LOAD.filter(it => it.mapel !== m.code);
+  getAllSlots().forEach(s => {
+    CLASSES.forEach(c => {
+      const v = scheduleData[s.day]?.[s.jp]?.[c];
+      if (v && v.includes('-') && v.split('-')[0] === m.code) scheduleData[s.day][s.jp][c] = '';
+    });
+  });
+  saveDraftToLocal(); renderLegends(); renderTemplateAddon(); renderSchedule(); renderMasterEditors();
+  showToast(`🗑️ Mapel ${m.code} dihapus.`);
+}
+
 function renderTemplateAddon() {
   const filterGuru = document.getElementById('tplFilterGuru')?.value || '';
   const guruMap = Object.fromEntries(GURU.map(g => [g.code, g.name]));
   const mapelMap = Object.fromEntries(MAPEL.map(m => [m.code, m.name]));
 
-  // 1. Render Template Mapel per Guru + Total Horizontal & Vertikal
   const filteredMapel = TEACHING_LOAD
     .map((item, idx) => ({ item, idx }))
     .filter(({ item }) => !filterGuru || item.guru === filterGuru);
@@ -1384,7 +1622,6 @@ function renderTemplateAddon() {
     <td>-</td>
   </tr>`;
 
-  // 2. Render Template KO per Guru + Total Horizontal & Vertikal
   const filteredGuru = GURU.filter(g => !filterGuru || g.code === filterGuru);
   const koColTotals = Object.fromEntries(CLASSES.map(c => [c, 0]));
   let koGrandTotal = 0;
@@ -1429,6 +1666,8 @@ function renderTemplateAddon() {
     ${CLASSES.map(c => `<td>${koColTotals[c]}</td>`).join('')}
     <td>-</td>
   </tr>`;
+
+  if (activeTplTab === 'master') renderMasterEditors();
 }
 function afterTplMutation(type) {
   saveDraftToLocal();
