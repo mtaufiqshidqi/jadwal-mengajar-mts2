@@ -402,6 +402,45 @@
             </table>
           </div>
         </div>
+
+        <!-- PASANGKAN GURU, MAPEL & KO (BARU) -->
+        <div class="master-card" style="grid-column: 1 / -1;">
+          <div class="master-card-head">
+            <span>🔗 Pasangkan Guru ↔ Mata Pelajaran &amp; KO (Siap Eksekusi ke Jadwal)</span>
+            <span id="masterPairCount">0 Pasangan</span>
+          </div>
+          <div class="master-add-bar">
+            <select id="pairGuruSelect" style="padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:11.5px; min-width:190px;"></select>
+            <select id="pairMapelSelect" style="padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:11.5px; min-width:190px;"></select>
+            <input type="number" id="pairDefaultJP" value="2" min="0" max="12" title="JP awal per kelas" style="width:72px;">
+            <input type="number" id="pairDefaultKO" value="0" min="0" max="4" title="KO awal per kelas" style="width:72px;">
+            <select id="pairKelasSelect" style="padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:11.5px;">
+              <option value="ALL_7">Semua Kelas VII</option>
+              <option value="ALL_8">Semua Kelas VIII</option>
+              <option value="ALL_9">Semua Kelas IX</option>
+              <option value="VII A">VII A</option><option value="VII B">VII B</option><option value="VII C">VII C</option><option value="VII D">VII D</option>
+              <option value="VIII A">VIII A</option><option value="VIII B">VIII B</option><option value="VIII C">VIII C</option><option value="VIII D">VIII D</option>
+              <option value="IX A">IX A</option><option value="IX B">IX B</option><option value="IX C">IX C</option><option value="IX D">IX D</option>
+            </select>
+            <button type="button" class="btn-primary" style="padding:5px 10px;" onclick="addGuruMapelPair()">+ Pasangkan &amp; Tambah</button>
+            <button type="button" class="btn-balance" style="padding:5px 10px;" onclick="executeBothTemplatesAndBalance()">⚡ Eksekusi ke Jadwal</button>
+          </div>
+          <div class="tpl-table-wrap" style="max-height:280px; border:none; border-radius:0;">
+            <table class="tpl-grid">
+              <thead>
+                <tr>
+                  <th style="width:180px;" class="left">Guru Pengampu</th>
+                  <th style="width:200px;" class="left">Mata Pelajaran</th>
+                  <th style="width:75px;">Total JP</th>
+                  <th style="width:75px;">Total KO</th>
+                  <th class="left">Kelas Terpasang (JP / KO)</th>
+                  <th style="width:140px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="masterPairBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1434,6 +1473,8 @@ function renderMasterEditors() {
       <td><button type="button" class="btn-warn" style="padding:3px 7px; font-size:10px;" onclick="deleteMasterMapel(${idx})">Hapus</button></td>
     </tr>
   `).join('');
+
+  renderMasterPairEditor();
 }
 
 function updateMasterGuruCode(idx, newRaw) {
@@ -1563,6 +1604,126 @@ function deleteMasterMapel(idx) {
   });
   saveDraftToLocal(); renderLegends(); renderTemplateAddon(); renderSchedule(); renderMasterEditors();
   showToast(`🗑️ Mapel ${m.code} dihapus.`);
+}
+
+
+function renderMasterPairEditor() {
+  const pairGuruSel = document.getElementById('pairGuruSelect');
+  const pairMapelSel = document.getElementById('pairMapelSelect');
+  if (pairGuruSel) {
+    const curG = pairGuruSel.value;
+    pairGuruSel.innerHTML = GURU.map(g => `<option value="${g.code}">${g.code} - ${g.name}</option>`).join('');
+    if (curG && VALID_GURU.has(curG)) pairGuruSel.value = curG;
+  }
+  if (pairMapelSel) {
+    const curM = pairMapelSel.value;
+    pairMapelSel.innerHTML = MAPEL.filter(m => m.code !== 'KO').map(m => `<option value="${m.code}">${m.code} - ${m.name}</option>`).join('');
+    if (curM && VALID_MAPEL.has(curM)) pairMapelSel.value = curM;
+  }
+
+  const guruMap = Object.fromEntries(GURU.map(g => [g.code, g.name]));
+  const mapelMap = Object.fromEntries(MAPEL.map(m => [m.code, m.name]));
+  const body = document.getElementById('masterPairBody');
+  const cntEl = document.getElementById('masterPairCount');
+  if (!body) return;
+
+  if (cntEl) cntEl.textContent = `${TEACHING_LOAD.length} Pasangan`;
+
+  body.innerHTML = TEACHING_LOAD.map((item, idx) => {
+    const totalJP = CLASSES.reduce((s, c) => s + (Number(item.loads?.[c]) || 0), 0);
+    const koObj = KO_QUOTA[item.guru] || {};
+    const totalKO = CLASSES.reduce((s, c) => s + (Number(koObj[c]) || 0), 0);
+
+    const chips = CLASSES.filter(c => (Number(item.loads?.[c]) || 0) > 0 || (Number(koObj[c]) || 0) > 0)
+      .map(c => {
+        const jp = Number(item.loads?.[c]) || 0;
+        const ko = Number(koObj[c]) || 0;
+        return `<span style="display:inline-block; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:4px; padding:1px 5px; margin:1px; font-size:10.5px;"><strong>${c}</strong>: ${jp}JP${ko ? ` / <span style="color:#854d0e;">${ko}KO</span>` : ''}</span>`;
+      }).join(' ') || '<span style="color:#94a3b8;">Belum ada kelas</span>';
+
+    const gOpts = GURU.map(g => `<option value="${g.code}" ${g.code === item.guru ? 'selected' : ''}>${g.code} - ${g.name}</option>`).join('');
+    const mOpts = MAPEL.filter(m => m.code !== 'KO').map(m => `<option value="${m.code}" ${m.code === item.mapel ? 'selected' : ''}>${m.code} - ${m.name}</option>`).join('');
+
+    return `<tr>
+      <td class="left"><select class="master-inp" onchange="updatePairGuru(${idx}, this.value)">${gOpts}</select></td>
+      <td class="left"><select class="master-inp" onchange="updatePairMapel(${idx}, this.value)">${mOpts}</select></td>
+      <td><strong>${totalJP}</strong></td>
+      <td><input type="number" min="0" max="4" class="step-inp ko-val" style="width:52px;" value="${totalKO}" title="Set KO per kelas aktif guru ini" onchange="setGuruPairKO(${idx}, this.value)"></td>
+      <td class="left" style="white-space:normal;">${chips}</td>
+      <td>
+        <button type="button" class="btn-secondary" style="padding:2px 6px; font-size:10px;" onclick="switchTplTab('mapel')">Atur JP</button>
+        <button type="button" class="btn-warn" style="padding:2px 6px; font-size:10px;" onclick="removeMapelRow(${idx}); renderMasterPairEditor();">Hapus</button>
+      </td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="6">Belum ada pasangan guru &amp; mapel.</td></tr>`;
+}
+
+function updatePairGuru(idx, newGuru) {
+  if (!TEACHING_LOAD[idx]) return;
+  TEACHING_LOAD[idx].guru = newGuru;
+  afterTplMutation('mapel');
+  renderMasterPairEditor();
+  showToast(`🔗 Guru pasangan #${idx+1} diubah ke ${newGuru}.`);
+}
+
+function updatePairMapel(idx, newMapel) {
+  if (!TEACHING_LOAD[idx]) return;
+  TEACHING_LOAD[idx].mapel = newMapel;
+  afterTplMutation('mapel');
+  renderMasterPairEditor();
+  showToast(`📘 Mapel pasangan #${idx+1} diubah ke ${newMapel}.`);
+}
+
+function setGuruPairKO(idx, koVal) {
+  const item = TEACHING_LOAD[idx];
+  if (!item) return;
+  const n = Math.max(0, Math.min(4, parseInt(koVal, 10) || 0));
+  const activeClasses = CLASSES.filter(c => (Number(item.loads?.[c]) || 0) > 0);
+  if (!KO_QUOTA[item.guru]) KO_QUOTA[item.guru] = {};
+  if (n === 0) {
+    delete KO_QUOTA[item.guru];
+  } else {
+    // Distribusikan KO ke kelas aktif guru (maks 1 per kelas dulu, sisanya jika ada)
+    CLASSES.forEach(c => delete KO_QUOTA[item.guru][c]);
+    const targets = activeClasses.length ? activeClasses : CLASSES.slice(0, 1);
+    let rem = n, i = 0;
+    while (rem > 0) {
+      const c = targets[i % targets.length];
+      KO_QUOTA[item.guru][c] = Math.min(4, (KO_QUOTA[item.guru][c] || 0) + 1);
+      rem--; i++;
+    }
+  }
+  afterTplMutation('ko');
+  renderMasterPairEditor();
+  showToast(`🎯 KO guru ${item.guru} diset ke ${n} JP.`);
+}
+
+function addGuruMapelPair() {
+  const guru = document.getElementById('pairGuruSelect').value;
+  const mapel = document.getElementById('pairMapelSelect').value;
+  const jp = Math.max(0, Math.min(12, parseInt(document.getElementById('pairDefaultJP').value, 10) || 0));
+  const ko = Math.max(0, Math.min(4, parseInt(document.getElementById('pairDefaultKO').value, 10) || 0));
+  const kSel = document.getElementById('pairKelasSelect').value;
+
+  let targetClasses = [];
+  if (kSel === 'ALL_7') targetClasses = CLASSES.filter(c => c.startsWith('VII '));
+  else if (kSel === 'ALL_8') targetClasses = CLASSES.filter(c => c.startsWith('VIII '));
+  else if (kSel === 'ALL_9') targetClasses = CLASSES.filter(c => c.startsWith('IX '));
+  else targetClasses = [kSel];
+
+  let existing = TEACHING_LOAD.find(x => x.guru === guru && x.mapel === mapel);
+  if (!existing) {
+    existing = { guru, mapel, loads: {} };
+    TEACHING_LOAD.push(existing);
+  }
+  if (jp > 0) targetClasses.forEach(c => existing.loads[c] = jp);
+  if (ko > 0) {
+    if (!KO_QUOTA[guru]) KO_QUOTA[guru] = {};
+    targetClasses.forEach(c => KO_QUOTA[guru][c] = ko);
+  }
+  afterTplMutation('mapel');
+  renderMasterPairEditor();
+  showToast(`✅ Pasangan ${guru} ↔ ${mapel} ditambahkan (${targetClasses.length} kelas).`);
 }
 
 function renderTemplateAddon() {
