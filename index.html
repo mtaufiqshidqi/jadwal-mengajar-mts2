@@ -230,7 +230,7 @@
 <div class="header-bar">
   <div>
     <h1 contenteditable="true">APLIKASI JADWAL PEMBELAJARAN OTOMATIS</h1>
-    <p><span class="sync-sekolah" contenteditable="true">MTsN 2 Batang Hari</span> • TA <span class="sync-ta" contenteditable="true">2026/2027</span> • Anti-Bentrok • KO Jam 3/2 • Rata Harian (Mapel ÷ 5)</p>
+    <p><span class="sync-sekolah" contenteditable="true">MTsN 2 Batang Hari</span> • TA <span class="sync-ta" contenteditable="true">2026/2027</span> • Anti-Bentrok • Anti-Split Harian • Rata Harian (Mapel ÷ 5)</p>
   </div>
   <div class="controls">
     <button class="btn-info" onclick="openSettingsModal()">⚙️ Identitas</button>
@@ -265,7 +265,7 @@
     </div>
     <label style="display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; cursor:pointer;">
       <input type="checkbox" id="fillEmptyWithKO" checked onchange="saveDraftToLocal()">
-      Tempelkan <strong>KO-Guru</strong> di jam ke-3 / ke-2 guru (maks 4 JP/kelas)
+      Tempelkan <strong>KO-Guru</strong> di akhir blok guru (jam ke-3/2, maks 4 JP/kelas)
     </label>
     <label style="display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; cursor:pointer;">
       <input type="checkbox" id="enableBalanceFiveDays" checked onchange="saveDraftToLocal()">
@@ -518,7 +518,7 @@
       <table class="legend" id="guruLegend"></table>
       <div class="notes-box" contenteditable="true">
         1. Rumus pemerataan harian guru: <strong>Total Mapel ÷ 5</strong> (dibulatkan hampir rata ke 5 hari kerja, dengan batas maksimal sesuai aturan sekolah).<br>
-        2. Kokurikuler G7KAIH (KO-KODE) otomatis menempel di jam ke-3 atau jam ke-2 mata pelajaran guru bersangkutan (maksimal 4 JP/kelas).<br>
+        2. Mata pelajaran yang sama tidak terpisah di hari &amp; kelas yang sama (pindah ke hari lain jika blok terpisah), dan Kokurikuler G7KAIH (KO-KODE) menempel di akhir blok guru (maks 4 JP/kelas).<br>
         3. Yasin/tahlil, upacara, sholat dzuhur, dan ekskul dikoordinir sesuai penanggung jawab.
       </div>
     </div>
@@ -659,7 +659,7 @@
 </div>
 
 <script>
-const STORAGE_KEY = 'jadwal_mtsn2_draft_v6_ko_jp3_jp2';
+const STORAGE_KEY = 'jadwal_mtsn2_draft_v9_no_same_day_split';
 const DAYS = ['SENIN','SELASA','RABU','KAMIS','JUMAT'];
 const MAX_DAILY_TEACHER_JP = 3;
 const MAX_KO_PER_CLASS = 4;
@@ -782,11 +782,33 @@ function extractTeacherCode(val) {
   if (!val || typeof val !== 'string') return '';
   return val.includes('-') ? (val.split('-')[1] || '') : '';
 }
+function extractMapelCode(val) {
+  if (!val || typeof val !== 'string' || isKOSlot(val)) return '';
+  return val.includes('-') ? (val.split('-')[0] || '') : '';
+}
 function isKOSlot(val) { return val === 'KO' || (typeof val === 'string' && val.startsWith('KO-')); }
 function getAllSlots() {
   const slots = [];
   SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => { if (!r.activity) slots.push({day:d.day,jp:r.jp}); }));
   return slots;
+}
+function getContinuousSessions(dayObj) {
+  const sessions = [];
+  let current = [];
+  for (const row of dayObj.rows) {
+    if (row.activity) {
+      if (current.length) { sessions.push(current); current = []; }
+    } else {
+      current.push(row.jp);
+    }
+  }
+  if (current.length) sessions.push(current);
+  return sessions;
+}
+function hasMapelOnDay(dataObj, day, cls, mapelCode) {
+  const dObj = SCHEDULE_STRUCTURE.find(x => x.day === day);
+  if (!dObj) return false;
+  return dObj.rows.some(r => !r.activity && extractMapelCode(dataObj[day]?.[r.jp]?.[cls]) === mapelCode);
 }
 function initState(targetObj = scheduleData) {
   Object.keys(targetObj).forEach(k => delete targetObj[k]);
@@ -900,7 +922,7 @@ function resetDefaultDraft() {
 }
 function exportBackupJSON() {
   const blob = new Blob([localStorage.getItem(STORAGE_KEY) || JSON.stringify({scheduleData,TEACHING_LOAD,KO_QUOTA,GURU,MAPEL})], {type:'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Backup_Jadwal_MTsN2_KO_Jam3_2.json'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Backup_Jadwal_MTsN2_Anti_Split.json'; a.click();
 }
 function importBackupJSON(e) {
   const file = e.target.files[0]; if (!file) return;
@@ -914,79 +936,196 @@ function importBackupJSON(e) {
 }
 
 function splitHoursIntoBlocks(hrs) {
-  if (hrs <= 0) return [];
-  if (hrs === 2) return [2];
-  if (hrs === 3) return [2, 1];
-  if (hrs === 4) return [2, 2];
-  if (hrs === 5) return [2, 3];
-  const blocks = []; let rem = hrs;
-  while (rem > 0) {
-    if (rem === 3) { blocks.push(2, 1); break; }
-    if (rem === 4) { blocks.push(2, 2); break; }
-    if (rem === 5) { blocks.push(2, 3); break; }
-    const b = Math.min(3, rem); blocks.push(b); rem -= b;
-  }
-  return blocks;
+  const n = Number(hrs) || 0;
+  if (n <= 0) return [];
+  if (n === 1) return [1];
+  if (n === 2) return [2];
+  if (n === 3) return [3];
+  if (n === 4) return [2, 2];
+  if (n === 5) return [3, 2];
+  if (n === 6) return [3, 3];
+  if (n === 7) return [3, 2, 2];
+  if (n === 8) return [3, 3, 2];
+  if (n === 9) return [3, 3, 3];
+  const blocks = [];
+  let rem = n;
+  while (rem > 5) { blocks.push(3); rem -= 3; }
+  return blocks.concat(splitHoursIntoBlocks(rem));
 }
 
-/**
- * Prioritas penempatan KO-Guru:
- * 1. Jam ke-3 (JP '3') lalu Jam ke-2 (JP '2') pada hari yang sama di kelas `cls`
- *    jika guru tersebut mengajar mapel di kelas tersebut pada hari itu.
- * 2. Fallback ke jam berdekatan (i+1 / i-1) dengan mapel guru tersebut.
- */
-function findTeacherAnchorKOSlot(tempData, day, cls, gCode, busyMap, allowEmptyOrKO = false) {
-  const dObj = SCHEDULE_STRUCTURE.find(x => x.day === day);
-  if (!dObj) return null;
-  const rows = dObj.rows.filter(r => !r.activity);
-  const canUse = (jp) => {
-    const val = tempData[day]?.[jp]?.[cls];
-    if (val === undefined) return false;
-    const slotOk = allowEmptyOrKO ? (val === "" || val === "KO") : (val === "");
-    return slotOk && !busyMap[day][jp].has(gCode);
-  };
-
-  const teacherTeachesToday = rows.some(r => {
-    const v = tempData[day][r.jp][cls];
-    return v && !isKOSlot(v) && extractTeacherCode(v) === gCode;
+function buildBusyMap(targetData) {
+  const busy = {};
+  SCHEDULE_STRUCTURE.forEach(d => {
+    busy[d.day] = {};
+    d.rows.forEach(r => {
+      if (r.activity) return;
+      busy[d.day][r.jp] = new Set();
+      CLASSES.forEach(c => {
+        const v = targetData[d.day]?.[r.jp]?.[c];
+        if (v && !isKOSlot(v)) {
+          const g = extractTeacherCode(v);
+          if (g) busy[d.day][r.jp].add(g);
+        }
+      });
+    });
   });
+  return busy;
+}
 
-  if (teacherTeachesToday) {
-    for (const preferredJP of ['3', '2']) {
-      if (rows.some(r => r.jp === preferredJP) && canUse(preferredJP)) {
-        return { day, jp: preferredJP };
+function relocateDisplacedMapel(targetData, cls, displacedVal, busy, excludeSlot) {
+  const gCode = extractTeacherCode(displacedVal);
+  const mCode = extractMapelCode(displacedVal);
+  if (!gCode) return false;
+
+  // Prioritas 1: hari lain yang belum memiliki mapel ini di kelas tersebut
+  for (const d of SCHEDULE_STRUCTURE) {
+    if (d.day === excludeSlot.day) continue;
+    if (mCode && hasMapelOnDay(targetData, d.day, cls, mCode)) continue;
+    for (const sess of getContinuousSessions(d)) {
+      for (const jp of sess) {
+        const tv = targetData[d.day][jp][cls];
+        if ((tv === "" || tv === "KO") && !busy[d.day][jp].has(gCode)) {
+          targetData[d.day][jp][cls] = displacedVal;
+          busy[d.day][jp].add(gCode);
+          return true;
+        }
       }
     }
   }
 
-  for (let i = 0; i < rows.length; i++) {
-    const v = tempData[day][rows[i].jp][cls];
-    if (v && !isKOSlot(v) && extractTeacherCode(v) === gCode) {
-      if (i + 1 < rows.length && canUse(rows[i + 1].jp)) return { day, jp: rows[i + 1].jp };
-      if (i - 1 >= 0 && canUse(rows[i - 1].jp)) return { day, jp: rows[i - 1].jp };
+  // Prioritas 2: hari lain mana pun yang bebas bentrok
+  for (const d of SCHEDULE_STRUCTURE) {
+    if (d.day === excludeSlot.day) continue;
+    for (const sess of getContinuousSessions(d)) {
+      for (const jp of sess) {
+        const tv = targetData[d.day][jp][cls];
+        if ((tv === "" || tv === "KO") && !busy[d.day][jp].has(gCode)) {
+          targetData[d.day][jp][cls] = displacedVal;
+          busy[d.day][jp].add(gCode);
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function findTeacherKOPlacementInSession(targetData, day, cls, gCode, busy, allowReplaceKO = false) {
+  const dObj = SCHEDULE_STRUCTURE.find(x => x.day === day);
+  if (!dObj) return null;
+  const sessions = getContinuousSessions(dObj);
+
+  const isSlotUsable = (jp) => {
+    const v = targetData[day][jp][cls];
+    const ok = allowReplaceKO ? (v === "" || v === "KO") : (v === "");
+    return ok && !busy[day][jp].has(gCode);
+  };
+
+  const blocks = [];
+  for (const sess of sessions) {
+    let i = 0;
+    while (i < sess.length) {
+      const v = targetData[day][sess[i]][cls];
+      if (v && !isKOSlot(v) && extractTeacherCode(v) === gCode) {
+        const start = i;
+        while (i < sess.length && !isKOSlot(targetData[day][sess[i]][cls]) && extractTeacherCode(targetData[day][sess[i]][cls]) === gCode) i++;
+        blocks.push({ sess, start, end: i - 1, len: i - start });
+      } else i++;
+    }
+  }
+
+  const threePlus = blocks.filter(b => b.len >= 3).sort((a, b) => b.len - a.len);
+  for (const b of threePlus) {
+    const jp = b.sess[b.start + 2];
+    if (!busy[day][jp].has(gCode) || extractTeacherCode(targetData[day][jp][cls]) === gCode) {
+      return { action: 'replace', jp, day };
+    }
+  }
+  for (const b of blocks.filter(b => b.len === 1)) {
+    const nextIdx = b.end + 1;
+    if (nextIdx < b.sess.length && isSlotUsable(b.sess[nextIdx])) return { action: 'insert', jp: b.sess[nextIdx], day };
+  }
+  for (const b of blocks.filter(b => b.len === 2)) {
+    const nextIdx = b.end + 1;
+    if (nextIdx < b.sess.length && isSlotUsable(b.sess[nextIdx])) return { action: 'insert', jp: b.sess[nextIdx], day };
+  }
+  if (allowReplaceKO) {
+    for (const b of blocks) {
+      const nextIdx = b.end + 1;
+      if (nextIdx < b.sess.length && targetData[day][b.sess[nextIdx]][cls] === 'KO' && !busy[day][b.sess[nextIdx]].has(gCode)) {
+        return { action: 'insert', jp: b.sess[nextIdx], day };
+      }
     }
   }
   return null;
 }
 
-function applyKOFromQuotaToSchedule(targetData, fillRemainingWithPlainKO = true) {
-  const allSlots = getAllSlots();
-  const busy = {};
+function reconcileScheduleTotals(targetData, busy, allSlots) {
+  const scheduled = {};
   allSlots.forEach(s => {
-    busy[s.day] = busy[s.day] || {};
-    busy[s.day][s.jp] = new Set();
     CLASSES.forEach(c => {
       const v = targetData[s.day][s.jp][c];
       if (v && !isKOSlot(v)) {
-        const g = extractTeacherCode(v);
-        if (g) busy[s.day][s.jp].add(g);
+        const key = `${c}|${v}`;
+        scheduled[key] = (scheduled[key] || 0) + 1;
       }
-      if (isKOSlot(v)) targetData[s.day][s.jp][c] = "";
     });
   });
 
-  let anchoredCount = 0;
-  let fallbackCount = 0;
+  TEACHING_LOAD.forEach(item => {
+    Object.entries(item.loads).forEach(([cls, target]) => {
+      const val = `${item.mapel}-${item.guru}`;
+      let missing = (Number(target) || 0) - (scheduled[`${cls}|${val}`] || 0);
+      if (missing <= 0) return;
+
+      for (const blk of splitHoursIntoBlocks(missing)) {
+        let placedBlk = false;
+        // Utamakan hari yang belum memiliki mapel ini
+        for (const d of SCHEDULE_STRUCTURE) {
+          if (hasMapelOnDay(targetData, d.day, cls, item.mapel)) continue;
+          for (const sess of getContinuousSessions(d)) {
+            for (let i = 0; i <= sess.length - blk; i++) {
+              const slice = sess.slice(i, i + blk);
+              if (slice.every(jp => {
+                const cur = targetData[d.day][jp][cls];
+                return (cur === "" || cur === "KO") && !busy[d.day][jp].has(item.guru);
+              })) {
+                slice.forEach(jp => { targetData[d.day][jp][cls] = val; busy[d.day][jp].add(item.guru); });
+                missing -= blk; placedBlk = true; break;
+              }
+            }
+            if (placedBlk) break;
+          }
+          if (placedBlk) break;
+        }
+      }
+
+      while (missing > 0) {
+        let placed = false;
+        for (const s of allSlots) {
+          const cur = targetData[s.day][s.jp][cls];
+          if ((cur === "" || cur === "KO") && !busy[s.day][s.jp].has(item.guru)) {
+            targetData[s.day][s.jp][cls] = val;
+            busy[s.day][s.jp].add(item.guru);
+            missing--; placed = true; break;
+          }
+        }
+        if (!placed) break;
+      }
+    });
+  });
+}
+
+function applyKOFromQuotaToSchedule(targetData, fillRemainingWithPlainKO = true) {
+  const allSlots = getAllSlots();
+  allSlots.forEach(s => {
+    CLASSES.forEach(c => {
+      if (isKOSlot(targetData[s.day][s.jp][c])) targetData[s.day][s.jp][c] = "";
+    });
+  });
+
+  const busy = buildBusyMap(targetData);
+  let anchoredCount = 0, fallbackCount = 0;
 
   CLASSES.forEach(c => {
     let koPlaced = 0;
@@ -1001,7 +1140,6 @@ function applyKOFromQuotaToSchedule(targetData, fillRemainingWithPlainKO = true)
       if (koPlaced >= MAX_KO_PER_CLASS) break;
       let placed = false;
 
-      // Urutkan hari yang memiliki mapel guru di kelas ini terlebih dahulu
       const orderedDays = [...SCHEDULE_STRUCTURE].sort((a, b) => {
         const aHas = a.rows.some(r => !r.activity && !isKOSlot(targetData[a.day][r.jp][c]) && extractTeacherCode(targetData[a.day][r.jp][c]) === gCode);
         const bHas = b.rows.some(r => !r.activity && !isKOSlot(targetData[b.day][r.jp][c]) && extractTeacherCode(targetData[b.day][r.jp][c]) === gCode);
@@ -1009,10 +1147,28 @@ function applyKOFromQuotaToSchedule(targetData, fillRemainingWithPlainKO = true)
       });
 
       for (const d of orderedDays) {
-        const anchor = findTeacherAnchorKOSlot(targetData, d.day, c, gCode, busy, false);
-        if (anchor) {
-          targetData[anchor.day][anchor.jp][c] = `KO-${gCode}`;
-          busy[anchor.day][anchor.jp].add(gCode);
+        const plan = findTeacherKOPlacementInSession(targetData, d.day, c, gCode, busy, false);
+        if (!plan) continue;
+        if (plan.action === 'replace') {
+          const oldVal = targetData[d.day][plan.jp][c];
+          const oldGuru = extractTeacherCode(oldVal);
+          if (oldGuru) busy[d.day][plan.jp].delete(oldGuru);
+          targetData[d.day][plan.jp][c] = `KO-${gCode}`;
+          busy[d.day][plan.jp].add(gCode);
+          relocateDisplacedMapel(targetData, c, oldVal, busy, { day: d.day, jp: plan.jp });
+        } else {
+          targetData[d.day][plan.jp][c] = `KO-${gCode}`;
+          busy[d.day][plan.jp].add(gCode);
+        }
+        koPlaced++; anchoredCount++; placed = true; break;
+      }
+
+      if (!placed) {
+        for (const d of orderedDays) {
+          const plan = findTeacherKOPlacementInSession(targetData, d.day, c, gCode, busy, true);
+          if (!plan) continue;
+          targetData[d.day][plan.jp][c] = `KO-${gCode}`;
+          busy[d.day][plan.jp].add(gCode);
           koPlaced++; anchoredCount++; placed = true; break;
         }
       }
@@ -1035,13 +1191,14 @@ function applyKOFromQuotaToSchedule(targetData, fillRemainingWithPlainKO = true)
     }
   });
 
+  reconcileScheduleTotals(targetData, busy, allSlots);
   return { anchoredCount, fallbackCount };
 }
 
 function alignKOToTeachers() {
   const res = applyKOFromQuotaToSchedule(scheduleData, document.getElementById('fillEmptyWithKO').checked);
   renderSchedule();
-  showToast(`🔗 KO dirapikan: ${res.anchoredCount} menempel di jam 3/2 guru (${res.fallbackCount} slot alternatif).`);
+  showToast(`🔗 KO dirapikan: ${res.anchoredCount} menempel di blok guru (${res.fallbackCount} slot alternatif).`);
 }
 
 function balanceTeachersToFiveDays() {
@@ -1057,23 +1214,49 @@ function balanceTeachersToFiveDays() {
 
       const srcDay = overDays[0];
       const dstDay = underDays[0];
-      const srcRows = SCHEDULE_STRUCTURE.find(x => x.day === srcDay).rows.filter(r => !r.activity);
-      const dstRows = SCHEDULE_STRUCTURE.find(x => x.day === dstDay).rows.filter(r => !r.activity);
+      const srcObj = SCHEDULE_STRUCTURE.find(x => x.day === srcDay);
+      const dstSessions = getContinuousSessions(SCHEDULE_STRUCTURE.find(x => x.day === dstDay));
 
-      for (const rSrc of srcRows) {
-        for (const c of CLASSES) {
-          const val = scheduleData[srcDay][rSrc.jp][c];
-          if (!val || isKOSlot(val) || extractTeacherCode(val) !== g.code) continue;
-          let moved = false;
-          for (const rDst of dstRows) {
-            const tv = scheduleData[dstDay][rDst.jp][c];
-            if ((tv === "" || tv === "KO") && !isTeacherBusy(dstDay, rDst.jp, g.code, c)) {
-              scheduleData[dstDay][rDst.jp][c] = val;
-              scheduleData[srcDay][rSrc.jp][c] = tv;
-              moves++; improved = true; moved = true; break;
+      for (const c of CLASSES) {
+        const srcSessions = getContinuousSessions(srcObj);
+        let movedBlock = null;
+        for (const sess of srcSessions) {
+          let i = 0;
+          while (i < sess.length) {
+            const v = scheduleData[srcDay][sess[i]][c];
+            if (v && !isKOSlot(v) && extractTeacherCode(v) === g.code) {
+              const start = i;
+              while (i < sess.length && !isKOSlot(scheduleData[srcDay][sess[i]][c]) && extractTeacherCode(scheduleData[srcDay][sess[i]][c]) === g.code) i++;
+              const blkJps = sess.slice(start, i);
+              if (info[srcDay] - blkJps.length >= targets[srcDay] - 1) {
+                movedBlock = { val: v, mapel: extractMapelCode(v), jps: blkJps };
+                break;
+              }
+            } else i++;
+          }
+          if (movedBlock) break;
+        }
+        if (!movedBlock) continue;
+        // Jangan pindahkan ke hari tujuan jika mapel yang sama sudah ada di hari tersebut
+        if (movedBlock.mapel && hasMapelOnDay(scheduleData, dstDay, c, movedBlock.mapel)) continue;
+
+        let placed = false;
+        for (const sess of dstSessions) {
+          for (let i = 0; i <= sess.length - movedBlock.jps.length; i++) {
+            const slice = sess.slice(i, i + movedBlock.jps.length);
+            if (slice.every(jp => {
+              const tv = scheduleData[dstDay][jp][c];
+              return (tv === "" || tv === "KO") && !isTeacherBusy(dstDay, jp, g.code, c);
+            })) {
+              slice.forEach((jp, idx) => {
+                const prev = scheduleData[dstDay][jp][c];
+                scheduleData[dstDay][jp][c] = movedBlock.val;
+                scheduleData[srcDay][movedBlock.jps[idx]][c] = prev;
+              });
+              moves += movedBlock.jps.length; improved = true; placed = true; break;
             }
           }
-          if (moved) break;
+          if (placed) break;
         }
         if (improved) break;
       }
@@ -1083,7 +1266,7 @@ function balanceTeachersToFiveDays() {
   }
   if (document.getElementById('fillEmptyWithKO').checked) applyKOFromQuotaToSchedule(scheduleData, true);
   renderSchedule();
-  showToast(`⚖️ Pemerataan JP/5 selesai (${moves} blok/JP dipindahkan ke hari yang lebih seimbang).`);
+  showToast(`⚖️ Pemerataan JP/5 selesai (${moves} JP blok dipindahkan ke hari yang lebih seimbang).`);
 }
 
 function computeUnplacedQueue() {
@@ -1145,7 +1328,28 @@ function cancelUnplacedPick() { selectedUnplacedItem = null; renderSchedule(); }
 function tryAutoPlaceUnplaced() {
   const allSlots = getAllSlots(); let placed = 0;
   computeUnplacedQueue().forEach(q => {
-    for (let k = 0; k < q.missing; k++) {
+    for (const blk of splitHoursIntoBlocks(q.missing)) {
+      let placedBlk = false;
+      for (const d of SCHEDULE_STRUCTURE) {
+        if (hasMapelOnDay(scheduleData, d.day, q.cls, q.mapel)) continue;
+        for (const sess of getContinuousSessions(d)) {
+          for (let i = 0; i <= sess.length - blk; i++) {
+            const slice = sess.slice(i, i + blk);
+            if (slice.every(jp => {
+              const cur = scheduleData[d.day][jp][q.cls];
+              return (cur === "" || isKOSlot(cur)) && !isTeacherBusy(d.day, jp, q.guru, q.cls);
+            })) {
+              slice.forEach(jp => { scheduleData[d.day][jp][q.cls] = q.val; placed++; });
+              placedBlk = true; break;
+            }
+          }
+          if (placedBlk) break;
+        }
+        if (placedBlk) break;
+      }
+    }
+    const rem = Math.max(0, q.missing - placed);
+    for (let k = 0; k < rem; k++) {
       for (const s of allSlots) {
         const cur = scheduleData[s.day][s.jp][q.cls];
         if ((cur === "" || isKOSlot(cur)) && !isTeacherBusy(s.day, s.jp, q.guru, q.cls)) {
@@ -1197,6 +1401,26 @@ function runAudit() {
     CLASSES.forEach(c => { const g = extractTeacherCode(scheduleData[d.day][r.jp][c]); if (g) { seen[g] = seen[g] || []; seen[g].push(c); } });
     Object.entries(seen).forEach(([g, list]) => { if (list.length > 1) issues.push(`Bentrok guru ${g} pada ${d.day} JP ${r.jp} di ${list.join(', ')}.`); });
   }));
+  // Cek split mapel di hari & kelas yang sama
+  SCHEDULE_STRUCTURE.forEach(d => {
+    const sessions = getContinuousSessions(d);
+    CLASSES.forEach(c => {
+      const seenMapelSegments = {};
+      sessions.forEach((sess, sIdx) => {
+        let i = 0;
+        while (i < sess.length) {
+          const m = extractMapelCode(scheduleData[d.day][sess[i]][c]);
+          if (m) {
+            while (i < sess.length && extractMapelCode(scheduleData[d.day][sess[i]][c]) === m) i++;
+            seenMapelSegments[m] = (seenMapelSegments[m] || 0) + 1;
+          } else i++;
+        }
+      });
+      Object.entries(seenMapelSegments).forEach(([m, cnt]) => {
+        if (cnt > 1) issues.push(`Mapel ${m} terpisah di ${d.day} kelas ${c} (${cnt} blok terpisah).`);
+      });
+    });
+  });
   CLASSES.forEach(c => { if ((koStats[c]||0) > MAX_KO_PER_CLASS) issues.push(`Kelas ${c} memiliki ${koStats[c]} JP KO (batas ${MAX_KO_PER_CLASS}).`); });
   CLASSES.forEach(c => { const diff = (st.actualClassMapel[c]||0) - (st.targetClass[c]||0); if (diff !== 0) issues.push(`Kelas ${c} selisih jam mapel ${diff>0?'+'+diff:diff} JP dari target.`); });
   return issues;
@@ -1388,11 +1612,14 @@ function runSingleGenerationAttempt() {
   const shuffle = arr => { for (let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];} return arr; };
   tasks.sort((a,b) => (b.block - a.block) || (Math.random() - 0.5));
 
-  const unplacedSingles = [];
+  const unplacedBlocks = [];
   tasks.forEach(t => {
     if (!dailyMapelCount[t.guru]) dailyMapelCount[t.guru] = {SENIN:0,SELASA:0,RABU:0,KAMIS:0,JUMAT:0};
     const { targets } = getTeacherDailyTargets(t.guru);
     const orderedDays = [...SCHEDULE_STRUCTURE].sort((a, b) => {
+      const splitA = hasMapelOnDay(temp, a.day, t.cls, t.mapel) ? 1 : 0;
+      const splitB = hasMapelOnDay(temp, b.day, t.cls, t.mapel) ? 1 : 0;
+      if (splitA !== splitB) return splitA - splitB;
       const curA = dailyMapelCount[t.guru][a.day];
       const curB = dailyMapelCount[t.guru][b.day];
       const defA = useBalance ? (curA - targets[a.day]) : curA;
@@ -1401,36 +1628,64 @@ function runSingleGenerationAttempt() {
     });
 
     let placed = false;
+    // Pass 1: wajib hari yang belum memiliki mapel ini di kelas yang sama
     for (const d of orderedDays) {
-      const rows = d.rows.filter(r => !r.activity);
-      for (let i=0; i<=rows.length-t.block; i++) {
-        if (Array.from({length:t.block},(_,k)=>rows[i+k].jp).every(jp => temp[d.day][jp][t.cls]==="" && !busy[d.day][jp].has(t.guru))) {
-          for (let k=0;k<t.block;k++){const jp=rows[i+k].jp; temp[d.day][jp][t.cls]=`${t.mapel}-${t.guru}`; busy[d.day][jp].add(t.guru);}
-          dailyMapelCount[t.guru][d.day] += t.block; placed = true; break;
+      if (hasMapelOnDay(temp, d.day, t.cls, t.mapel)) continue;
+      for (const sess of getContinuousSessions(d)) {
+        for (let i=0; i<=sess.length-t.block; i++) {
+          const slice = sess.slice(i, i + t.block);
+          if (slice.every(jp => temp[d.day][jp][t.cls]==="" && !busy[d.day][jp].has(t.guru))) {
+            slice.forEach(jp => { temp[d.day][jp][t.cls]=`${t.mapel}-${t.guru}`; busy[d.day][jp].add(t.guru); });
+            dailyMapelCount[t.guru][d.day] += t.block; placed = true; break;
+          }
         }
+        if (placed) break;
       }
       if (placed) break;
     }
-    if (!placed) for (let h=0;h<t.block;h++) unplacedSingles.push(t);
+    if (!placed) unplacedBlocks.push(t);
   });
 
-  let remainingUnplaced = 0;
-  unplacedSingles.forEach(t => {
-    let placed = false;
-    for (const s of shuffle([...allSlots])) {
-      if (temp[s.day][s.jp][t.cls]==="" && !busy[s.day][s.jp].has(t.guru)) {
-        temp[s.day][s.jp][t.cls]=`${t.mapel}-${t.guru}`; busy[s.day][s.jp].add(t.guru);
-        dailyMapelCount[t.guru][s.day]++; placed = true; break;
+  // Pass 2: coba sub-blok >= 2 JP di hari yang belum punya mapel ini; jika tetap gagal baru fallback
+  let remainingUnplaced = 0, splitPenalty = 0;
+  unplacedBlocks.forEach(t => {
+    const subBlocks = t.block >= 3 ? [2, t.block - 2] : [t.block];
+    for (const blk of subBlocks) {
+      let placed = false;
+      for (const d of shuffle([...SCHEDULE_STRUCTURE])) {
+        if (hasMapelOnDay(temp, d.day, t.cls, t.mapel)) continue;
+        for (const sess of getContinuousSessions(d)) {
+          for (let i = 0; i <= sess.length - blk; i++) {
+            const slice = sess.slice(i, i + blk);
+            if (slice.every(jp => temp[d.day][jp][t.cls]==="" && !busy[d.day][jp].has(t.guru))) {
+              slice.forEach(jp => { temp[d.day][jp][t.cls]=`${t.mapel}-${t.guru}`; busy[d.day][jp].add(t.guru); });
+              dailyMapelCount[t.guru][d.day] += blk; placed = true; break;
+            }
+          }
+          if (placed) break;
+        }
+        if (placed) break;
+      }
+      if (!placed) {
+        for (let h = 0; h < blk; h++) {
+          let p1 = false;
+          for (const s of shuffle([...allSlots])) {
+            if (temp[s.day][s.jp][t.cls]==="" && !busy[s.day][s.jp].has(t.guru)) {
+              temp[s.day][s.jp][t.cls]=`${t.mapel}-${t.guru}`; busy[s.day][s.jp].add(t.guru);
+              dailyMapelCount[t.guru][s.day]++; p1 = true; splitPenalty += 10; break;
+            }
+          }
+          if (!p1) remainingUnplaced++;
+        }
       }
     }
-    if (!placed) remainingUnplaced++;
   });
 
   if (document.getElementById('fillEmptyWithKO').checked) {
     applyKOFromQuotaToSchedule(temp, true);
   }
 
-  let devScore = 0;
+  let devScore = splitPenalty;
   GURU.forEach(g => {
     const vals = DAYS.map(d => dailyMapelCount[g.code][d]);
     devScore += (Math.max(...vals) - Math.min(...vals));
@@ -1441,7 +1696,7 @@ function runSingleGenerationAttempt() {
 
 function autoGenerateSchedule(notify=false) {
   let best = null;
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 40; i++) {
     const res = runSingleGenerationAttempt();
     if (!best || res.unplaced < best.unplaced || (res.unplaced === best.unplaced && res.devScore < best.devScore)) {
       best = res;
@@ -1451,7 +1706,7 @@ function autoGenerateSchedule(notify=false) {
   scheduleData = best.data;
   selectedUnplacedItem = null;
   renderSchedule();
-  if (notify) showToast(`⚡ Jadwal digenerate (antrean: ${best.unplaced} JP, total deviasi JP/5: ${best.devScore}).`);
+  if (notify) showToast(`⚡ Jadwal digenerate (antrean: ${best.unplaced} JP, skor anti-split & rata: ${best.devScore}).`);
 }
 
 function switchTplTab(tab) {
@@ -1687,7 +1942,7 @@ function executeMapelTemplateNow(silent = false) { autoGenerateSchedule(false); 
 function executeKOTemplateNow(silent = false) {
   const res = applyKOFromQuotaToSchedule(scheduleData, document.getElementById('fillEmptyWithKO').checked);
   renderSchedule();
-  if (!silent) showToast(`🔗 KO dieksekusi: ${res.anchoredCount} menempel di jam 3/2 guru.`);
+  if (!silent) showToast(`🔗 KO dieksekusi: ${res.anchoredCount} menempel di blok guru.`);
 }
 function executeBothTemplatesAndBalance() {
   autoGenerateSchedule(false); balanceTeachersToFiveDays();
@@ -1712,10 +1967,8 @@ function handleExcelImport(event) {
   reader.onload = e => {
     try {
       const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
-      let importedJTM = 0;
-      let importedKO = 0;
+      let importedJTM = 0, importedKO = 0;
 
-      // 1. Baca sheet Pembagian_Jam (atau sheet pertama)
       const jtmSheet = wb.Sheets['Pembagian_Jam'] || wb.Sheets[wb.SheetNames[0]];
       if (jtmSheet) {
         const rows = XLSX.utils.sheet_to_json(jtmSheet, {defval:0});
@@ -1727,19 +1980,12 @@ function handleExcelImport(event) {
           if (/^\d$/.test(mapel)) mapel = '0' + mapel;
           if (!VALID_GURU.has(guru) || !VALID_MAPEL.has(mapel)) return;
           const loads = {};
-          CLASSES.forEach(c => {
-            const val = parseInt(norm[c] ?? norm[c.replace(' ','')] ?? 0, 10);
-            if (!isNaN(val) && val > 0) loads[c] = val;
-          });
+          CLASSES.forEach(c => { const val = parseInt(norm[c] ?? norm[c.replace(' ','')] ?? 0, 10); if (!isNaN(val) && val > 0) loads[c] = val; });
           if (Object.keys(loads).length) newLoad.push({guru, mapel, loads});
         });
-        if (newLoad.length) {
-          TEACHING_LOAD = newLoad;
-          importedJTM = newLoad.length;
-        }
+        if (newLoad.length) { TEACHING_LOAD = newLoad; importedJTM = newLoad.length; }
       }
 
-      // 2. Baca sheet Rekap_KO_Guru jika ada
       const koSheet = wb.Sheets['Rekap_KO_Guru'];
       if (koSheet) {
         const koRows = XLSX.utils.sheet_to_json(koSheet, {defval:0});
@@ -1749,24 +1995,14 @@ function handleExcelImport(event) {
           const guru = String(norm['KODE_GURU']||norm['GURU']||'').trim().toUpperCase();
           if (!VALID_GURU.has(guru)) return;
           const clsObj = {};
-          CLASSES.forEach(c => {
-            const val = parseInt(norm[c] ?? norm[c.replace(' ','')] ?? 0, 10);
-            if (!isNaN(val) && val > 0) clsObj[c] = Math.min(4, val);
-          });
-          if (Object.keys(clsObj).length) {
-            newKO[guru] = clsObj;
-            importedKO++;
-          }
+          CLASSES.forEach(c => { const val = parseInt(norm[c] ?? norm[c.replace(' ','')] ?? 0, 10); if (!isNaN(val) && val > 0) clsObj[c] = Math.min(4, val); });
+          if (Object.keys(clsObj).length) { newKO[guru] = clsObj; importedKO++; }
         });
-        if (Object.keys(newKO).length || koRows.length > 0) {
-          KO_QUOTA = newKO;
-        }
+        if (Object.keys(newKO).length || koRows.length > 0) KO_QUOTA = newKO;
       }
 
       if (importedJTM > 0 || importedKO > 0) {
-        saveDraftToLocal();
-        autoGenerateSchedule(false);
-        renderTemplateAddon();
+        saveDraftToLocal(); autoGenerateSchedule(false); renderTemplateAddon();
         showToast(`📤 Impor sukses: ${importedJTM} baris Mapel & ${importedKO} guru KO dimuat ke jadwal!`);
       } else {
         showToast('⚠️ Tidak ada data valid yang ditemukan di file Excel.');
@@ -1779,40 +2015,25 @@ function handleExcelImport(event) {
 function downloadTemplateExcel() {
   if (typeof XLSX === 'undefined') return;
   const wb = XLSX.utils.book_new();
-
-  // Sheet 1: Pembagian_Jam
-  const jtmRows = TEACHING_LOAD.map(it => {
-    const o = { KODE_GURU: it.guru, KODE_MAPEL: it.mapel };
-    CLASSES.forEach(c => o[c] = it.loads[c] || 0);
-    return o;
-  });
+  const jtmRows = TEACHING_LOAD.map(it => { const o={KODE_GURU:it.guru,KODE_MAPEL:it.mapel}; CLASSES.forEach(c=>o[c]=it.loads[c]||0); return o; });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jtmRows), 'Pembagian_Jam');
-
-  // Sheet 2: Rekap_KO_Guru (mengikuti struktur template Excel acuan)
   const koRows = GURU.map(g => {
     const clsObj = KO_QUOTA[g.code] || {};
     const o = { KODE_GURU: g.code };
     let totalKO = 0;
-    CLASSES.forEach(c => {
-      const v = Number(clsObj[c]) || 0;
-      o[c] = v;
-      totalKO += v;
-    });
-    const totalJTM = getTeacherTargetMapelTotal(g.code);
+    CLASSES.forEach(c => { const v = Number(clsObj[c]) || 0; o[c] = v; totalKO += v; });
     o.TOTAL_KO = totalKO;
-    o.TOTAL_JTM = totalJTM;
-    o.TOTAL_BEBAN = totalKO + totalJTM;
+    o.TOTAL_JTM = getTeacherTargetMapelTotal(g.code);
+    o.TOTAL_BEBAN = totalKO + o.TOTAL_JTM;
     return o;
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(koRows), 'Rekap_KO_Guru');
-
   XLSX.writeFile(wb, 'Template_Pembagian_Guru_dan_KO.xlsx');
-  showToast('📄 Template Excel (Pembagian_Jam & Rekap_KO_Guru) berhasil diunduh.');
 }
 function exportToExcel() {
   if (typeof XLSX === 'undefined') return;
   const wb = XLSX.utils.table_to_book(document.getElementById('jadwalTable'), {sheet:'Jadwal'});
-  XLSX.writeFile(wb, 'Jadwal_Pembelajaran_KO_Jam3_2.xlsx');
+  XLSX.writeFile(wb, 'Jadwal_Pembelajaran_Anti_Split.xlsx');
 }
 function openKOModal() {
   koQuickDay.onchange = populateQuickJP; populateQuickJP();
