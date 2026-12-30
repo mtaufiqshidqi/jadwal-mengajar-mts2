@@ -134,7 +134,7 @@
   .monitor-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 12px; }
   @media (max-width: 1150px) { .monitor-grid { grid-template-columns: 1fr; } }
   .monitor-box { border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #fff; }
-  .monitor-box-title { background: #e2e8f0; color: #0f172a; font-weight: 800; font-size: 11.5px; padding: 6px 10px; display: flex; justify-content: space-between; }
+  .monitor-box-title { background: #e2e8f0; color: #0f172a; font-weight: 800; font-size: 11.5px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .monitor-scroll { max-height: 240px; overflow: auto; }
   table.mon-table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
   table.mon-table th, table.mon-table td { border: 1px solid #cbd5e1; padding: 4px 6px; white-space: nowrap; }
@@ -312,7 +312,7 @@
     </div>
     <label style="display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; cursor:pointer;">
       <input type="checkbox" id="fillEmptyWithKO" checked onchange="saveDraftToLocal()">
-      Tempelkan <strong>KO-Guru</strong> di akhir blok guru (jam ke-3/2, maks 4 JP/kelas)
+      Tempelkan <strong>KO-Guru</strong> di akhir blok guru (jam ke-3/2, sesuai jadwal KO aktif)
     </label>
     <label style="display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; cursor:pointer;">
       <input type="checkbox" id="enableBalanceFiveDays" checked onchange="saveDraftToLocal()">
@@ -322,7 +322,7 @@
   <div style="display:flex; gap:8px; flex-wrap:wrap;">
     <div id="balanceBadge" class="badge badge-ok" style="cursor:pointer;" onclick="openTeacherSummaryModal()">⚖️ Rata JP/5: Memeriksa...</div>
     <div id="auditBadge" class="badge badge-ok" style="cursor:pointer;" onclick="openAuditModal()">🩺 Audit: Memeriksa...</div>
-    <div id="koQuotaBadge" class="badge badge-ok">✔ KO ≤ 4 JP/kelas</div>
+    <div id="koQuotaBadge" class="badge badge-ok">✔ KO Sesuai Jadwal</div>
     <div id="dailyCapBadge" class="badge badge-ok">✔ Semua guru ≤ 3 JP/hari</div>
     <div id="conflictBadge" class="badge badge-ok">✔ Belum ada bentrok</div>
   </div>
@@ -494,7 +494,7 @@
             <select id="pairGuruSelect" style="padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:11.5px; min-width:190px;"></select>
             <select id="pairMapelSelect" style="padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:11.5px; min-width:190px;"></select>
             <input type="number" id="pairDefaultJP" value="2" min="0" max="12" title="JP awal per kelas" style="width:72px;">
-            <input type="number" id="pairDefaultKO" value="0" min="0" max="4" title="KO awal per kelas" style="width:72px;">
+            <input type="number" id="pairDefaultKO" value="0" min="0" max="12" title="KO awal per kelas" style="width:72px;">
             <select id="pairKelasSelect" style="padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:11.5px;">
               <option value="ALL_7">Semua Kelas VII</option>
               <option value="ALL_8">Semua Kelas VIII</option>
@@ -570,6 +570,37 @@
       </div>
     </div>
   </div>
+
+  <!-- Monitor KO (Terisi Guru vs Kosong) -->
+  <div class="monitor-grid" id="koMonitorContent" style="margin-top:12px;">
+    <div class="monitor-box">
+      <div class="monitor-box-title">
+        <span>🎯 Monitor KO per Kelas (Terisi vs Kosong)</span>
+        <span id="koMonitorSummaryText">Terisi: 0 | Kosong: 0</span>
+      </div>
+      <div class="monitor-scroll">
+        <table class="mon-table">
+          <thead><tr><th>Kelas</th><th>Terisi</th><th>Kosong</th><th>Target KO</th><th>Selisih</th></tr></thead>
+          <tbody id="koClassMonitorBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="monitor-box">
+      <div class="monitor-box-title">
+        <span>👨‍🏫 Monitor KO per Guru</span>
+        <span style="display:flex; gap:6px;">
+          <button type="button" class="btn-ko" style="padding:2px 8px; font-size:10px;" onclick="pairEmptyKOToTeachers()">🔗 Isi/Pasangkan KO Kosong ke Guru</button>
+          <button type="button" class="btn-primary" style="padding:2px 8px; font-size:10px;" onclick="executeKOTemplateNow()">▶️ Eksekusi KO ke Jadwal</button>
+        </span>
+      </div>
+      <div class="monitor-scroll">
+        <table class="mon-table">
+          <thead><tr><th>Kode</th><th class="left">Nama Guru</th><th>KO Jadwal</th><th>KO Template</th><th class="left">Daftar Kelas</th></tr></thead>
+          <tbody id="koTeacherMonitorBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="print-area">
@@ -606,7 +637,7 @@
       <table class="legend" id="guruLegend"></table>
       <div class="notes-box" contenteditable="true">
         1. Rumus pemerataan harian guru: <strong>Total Mapel ÷ 5</strong> (dibulatkan hampir rata ke 5 hari kerja, dengan batas maksimal sesuai aturan sekolah).<br>
-        2. Mata pelajaran yang sama tidak terpisah di hari &amp; kelas yang sama (pindah ke hari lain jika blok terpisah), dan Kokurikuler G7KAIH (KO-KODE) menempel di akhir blok guru (maks 4 JP/kelas).<br>
+        2. Mata pelajaran yang sama tidak terpisah di hari &amp; kelas yang sama (pindah ke hari lain jika blok terpisah), dan Kokurikuler G7KAIH (KO-KODE) menempel di akhir blok guru (mengikuti jadwal KO aktif per kelas).<br>
         3. Yasin/tahlil, upacara, sholat dzuhur, dan ekskul dikoordinir sesuai penanggung jawab.
       </div>
     </div>
@@ -777,7 +808,6 @@ const STORAGE_KEY = 'jadwal_mtsn2_draft_v9_no_same_day_split';
 const AI_CONFIG_KEY = 'jadwal_mtsn2_ai_config_v1';
 const DAYS = ['SENIN','SELASA','RABU','KAMIS','JUMAT'];
 const MAX_DAILY_TEACHER_JP = 3;
-const MAX_KO_PER_CLASS = 4;
 
 const DEFAULT_MAPEL = [
   {code:'01',name:"Al Qur'an Hadist"},{code:'02',name:"Aqidah Akhlak"},{code:'03',name:"Fiqih"},
@@ -1101,7 +1131,7 @@ function executeAIActions(plan) {
         const v1 = scheduleData[f.day][f.jp][f.cls];
         const v2 = scheduleData[t.day][t.jp][t.cls];
         scheduleData[t.day][t.jp][t.cls] = v1;
-        scheduleData[f.day][f.jp][f.cls] = v2;
+        scheduleData[f.day][t.jp][f.cls] = v2;
         applied++;
       } else skipped++;
     } else if (act.type === 'set_slot') {
@@ -1118,7 +1148,7 @@ function executeAIActions(plan) {
         applied++;
       } else skipped++;
     } else if (act.type === 'adjust_ko') {
-      const n = Math.max(0, Math.min(4, parseInt(act.value, 10) || 0));
+      const n = Math.max(0, parseInt(act.value, 10) || 0);
       if (VALID_GURU.has(act.guru) && CLASSES.includes(act.cls)) {
         KO_QUOTA[act.guru] = KO_QUOTA[act.guru] || {};
         if (n === 0) delete KO_QUOTA[act.guru][act.cls]; else KO_QUOTA[act.guru][act.cls] = n;
@@ -1188,7 +1218,7 @@ function aiResolveCustomPrompt() {
   runAIWorkflow(q, currentAIIssues);
 }
 
-/* ================== KODE ASLI APLIKASI ================== */
+/* ================== KODE ASLI APLIKASI + ATURAN KO DINAMIS ================== */
 function extractTeacherCode(val) {
   if (!val || typeof val !== 'string') return '';
   return val.includes('-') ? (val.split('-')[1] || '') : '';
@@ -1279,6 +1309,61 @@ function getTeacherDayMapelMatrix(dataObj = scheduleData) {
     });
   });
   return matrix;
+}
+
+/* Helper KO Dinamis (tanpa hard-cap 4 JP) */
+function getTemplateKOTargetsByClass() {
+  const targets = {};
+  CLASSES.forEach(c => {
+    targets[c] = Object.entries(KO_QUOTA).reduce((sum, [gCode, clsObj]) => {
+      if (!VALID_GURU.has(gCode)) return sum;
+      return sum + (Number(clsObj?.[c]) || 0);
+    }, 0);
+  });
+  return targets;
+}
+function getDynamicKOTargetsByClass(dataObj = scheduleData) {
+  const tpl = getTemplateKOTargetsByClass();
+  const actual = getKOStatsByClass(dataObj);
+  const targets = {};
+  CLASSES.forEach(c => {
+    targets[c] = Math.max(Number(tpl[c] || 0), Number(actual[c] || 0));
+  });
+  return targets;
+}
+function getKODetailStats(dataObj = scheduleData) {
+  const byClass = {};
+  const byTeacher = {};
+  CLASSES.forEach(c => { byClass[c] = { assigned: 0, empty: 0, total: 0 }; });
+  GURU.forEach(g => { byTeacher[g.code] = { count: 0, classes: new Set() }; });
+
+  let totalAssigned = 0;
+  let totalEmpty = 0;
+
+  SCHEDULE_STRUCTURE.forEach(d => {
+    d.rows.forEach(r => {
+      if (r.activity) return;
+      CLASSES.forEach(c => {
+        const val = dataObj[d.day]?.[r.jp]?.[c] || '';
+        if (!isKOSlot(val)) return;
+        byClass[c].total++;
+        const g = extractTeacherCode(val);
+        if (g) {
+          byClass[c].assigned++;
+          totalAssigned++;
+          if (!byTeacher[g]) byTeacher[g] = { count: 0, classes: new Set() };
+          byTeacher[g].count++;
+          byTeacher[g].classes.add(c);
+        } else {
+          byClass[c].empty++;
+          totalEmpty++;
+        }
+      });
+    });
+  });
+
+  const tplTargets = getTemplateKOTargetsByClass();
+  return { totalAssigned, totalEmpty, totalKO: totalAssigned + totalEmpty, byClass, byTeacher, tplTargets };
 }
 
 function saveDraftToLocal() {
@@ -1524,20 +1609,35 @@ function reconcileScheduleTotals(targetData, busy, allSlots) {
   });
 }
 
+/* Pertahankan semua slot KO-KODE yang sudah ada; gunakan batas dinamis sesuai jadwal KO aktif */
 function applyKOFromQuotaToSchedule(targetData, fillRemainingWithPlainKO = true) {
   const allSlots = getAllSlots();
+  const preservedAssignedKO = {};
+  CLASSES.forEach(c => { preservedAssignedKO[c] = []; });
+
   allSlots.forEach(s => {
     CLASSES.forEach(c => {
-      if (isKOSlot(targetData[s.day][s.jp][c])) targetData[s.day][s.jp][c] = "";
+      const v = targetData[s.day][s.jp][c];
+      if (isKOSlot(v)) {
+        const g = extractTeacherCode(v);
+        if (g && VALID_GURU.has(g)) preservedAssignedKO[c].push(g);
+        targetData[s.day][s.jp][c] = "";
+      }
     });
   });
 
   const busy = buildBusyMap(targetData);
+  const dynamicTargets = getDynamicKOTargetsByClass(targetData);
   let anchoredCount = 0, fallbackCount = 0;
 
   CLASSES.forEach(c => {
     let koPlaced = 0;
-    const quotaList = [];
+    const targetForClass = Math.max(
+      Number(dynamicTargets[c] || 0),
+      preservedAssignedKO[c].length
+    );
+
+    const quotaList = [...preservedAssignedKO[c]];
     Object.entries(KO_QUOTA).forEach(([gCode, clsObj]) => {
       if (!VALID_GURU.has(gCode)) return;
       const n = Number(clsObj?.[c] || 0);
@@ -1545,7 +1645,7 @@ function applyKOFromQuotaToSchedule(targetData, fillRemainingWithPlainKO = true)
     });
 
     for (const gCode of quotaList) {
-      if (koPlaced >= MAX_KO_PER_CLASS) break;
+      if (koPlaced >= targetForClass) break;
       let placed = false;
 
       const orderedDays = [...SCHEDULE_STRUCTURE].sort((a, b) => {
@@ -1601,6 +1701,53 @@ function applyKOFromQuotaToSchedule(targetData, fillRemainingWithPlainKO = true)
 
   reconcileScheduleTotals(targetData, busy, allSlots);
   return { anchoredCount, fallbackCount };
+}
+
+function pairEmptyKOToTeachers() {
+  const allSlots = getAllSlots();
+  const busy = buildBusyMap(scheduleData);
+  let paired = 0;
+
+  CLASSES.forEach(c => {
+    const teacherCounts = {};
+    GURU.forEach(g => { teacherCounts[g.code] = 0; });
+    allSlots.forEach(s => {
+      const v = scheduleData[s.day][s.jp][c];
+      const g = extractTeacherCode(v);
+      if (isKOSlot(v) && g && teacherCounts[g] !== undefined) teacherCounts[g]++;
+    });
+
+    allSlots.forEach(s => {
+      if (scheduleData[s.day][s.jp][c] !== 'KO') return;
+      const dayTeachers = new Set();
+      SCHEDULE_STRUCTURE.find(d => d.day === s.day)?.rows.forEach(r => {
+        if (r.activity) return;
+        const g = extractTeacherCode(scheduleData[s.day][r.jp][c]);
+        if (g) dayTeachers.add(g);
+      });
+
+      const candidates = GURU
+        .map(g => g.code)
+        .filter(g => !busy[s.day][s.jp].has(g))
+        .sort((a, b) => {
+          const aDay = dayTeachers.has(a) ? 0 : 1;
+          const bDay = dayTeachers.has(b) ? 0 : 1;
+          if (aDay !== bDay) return aDay - bDay;
+          return (teacherCounts[a] || 0) - (teacherCounts[b] || 0);
+        });
+
+      if (candidates.length) {
+        const chosen = candidates[0];
+        scheduleData[s.day][s.jp][c] = `KO-${chosen}`;
+        busy[s.day][s.jp].add(chosen);
+        teacherCounts[chosen] = (teacherCounts[chosen] || 0) + 1;
+        paired++;
+      }
+    });
+  });
+
+  renderSchedule();
+  showToast(paired > 0 ? `🔗 ${paired} slot KO kosong dipasangkan ke guru.` : 'ℹ️ Tidak ada slot KO kosong yang bisa dipasangkan.');
 }
 
 function alignKOToTeachers() {
@@ -1769,9 +1916,9 @@ function tryAutoPlaceUnplaced() {
   showToast(placed > 0 ? `🚀 Berhasil memasukkan ${placed} JP dari antrean.` : 'ℹ️ Tidak ada slot kosong bebas bentrok.');
 }
 
-function getKOStatsByClass() {
+function getKOStatsByClass(dataObj = scheduleData) {
   const stats = {}; CLASSES.forEach(c => stats[c] = 0);
-  SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => { if (!r.activity) CLASSES.forEach(c => { if (isKOSlot(scheduleData[d.day][r.jp][c])) stats[c]++; }); }));
+  SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => { if (!r.activity) CLASSES.forEach(c => { if (isKOSlot(dataObj[d.day][r.jp][c])) stats[c]++; }); }));
   return stats;
 }
 function getMonitorStats() {
@@ -1801,7 +1948,7 @@ function getMonitorStats() {
 }
 
 function runAudit() {
-  const issues = [], st = getMonitorStats(), koStats = getKOStatsByClass();
+  const issues = [], st = getMonitorStats(), koDetail = getKODetailStats();
   SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => {
     if (r.activity) return;
     const seen = {};
@@ -1825,9 +1972,22 @@ function runAudit() {
       Object.entries(seenMapelSegments).forEach(([m, cnt]) => {
         if (cnt > 1) issues.push(`Mapel ${m} terpisah di ${d.day} kelas ${c} (${cnt} blok terpisah).`);
       });
+      d.rows.forEach(r => {
+        if (r.activity) return;
+        if (scheduleData[d.day][r.jp][c] === 'KO') {
+          issues.push(`Perlu Assign Guru: KO polos di ${d.day} JP ${r.jp} kelas ${c}.`);
+        }
+      });
     });
   });
-  CLASSES.forEach(c => { if ((koStats[c]||0) > MAX_KO_PER_CLASS) issues.push(`Kelas ${c} memiliki ${koStats[c]} JP KO (batas ${MAX_KO_PER_CLASS}).`); });
+  CLASSES.forEach(c => {
+    const actualKO = koDetail.byClass[c]?.total || 0;
+    const tplKO = koDetail.tplTargets[c] || 0;
+    if (actualKO !== tplKO) {
+      const diff = actualKO - tplKO;
+      issues.push(`Selisih vs Jadwal KO kelas ${c}: jadwal ${actualKO} JP vs template ${tplKO} JP (${diff>0?'+'+diff:diff}).`);
+    }
+  });
   CLASSES.forEach(c => { const diff = (st.actualClassMapel[c]||0) - (st.targetClass[c]||0); if (diff !== 0) issues.push(`Kelas ${c} selisih jam mapel ${diff>0?'+'+diff:diff} JP dari target.`); });
   return issues;
 }
@@ -1841,10 +2001,12 @@ function closeAuditModal() { document.getElementById('auditModal').style.display
 
 function renderMonitorPanel() {
   const st = getMonitorStats();
+  const koDetail = getKODetailStats();
+  const tplKOTotal = Object.values(koDetail.tplTargets).reduce((a,b)=>a+b,0);
   const sumM = CLASSES.reduce((a,c)=>a+st.actualClassMapel[c],0), sumKO = CLASSES.reduce((a,c)=>a+st.actualClassKO[c],0), sumT = CLASSES.reduce((a,c)=>a+st.targetClass[c],0), diff = sumM - sumT;
   document.getElementById('monitorKPIs').innerHTML = `
     <div class="kpi-card"><div class="kpi-label">Total Mapel Terjadwal</div><div class="kpi-val">${sumM} JP</div><div class="kpi-sub">Target: ${sumT} JP (${diff>=0?'+'+diff:diff})</div></div>
-    <div class="kpi-card"><div class="kpi-label">Total KO (KO-Guru/KO)</div><div class="kpi-val">${sumKO} JP</div><div class="kpi-sub">Maks ${MAX_KO_PER_CLASS*CLASSES.length} JP</div></div>
+    <div class="kpi-card"><div class="kpi-label">Total KO (KO-Guru/KO)</div><div class="kpi-val">${sumKO} JP</div><div class="kpi-sub">Template KO: ${tplKOTotal} JP (Terisi ${koDetail.totalAssigned}, Kosong ${koDetail.totalEmpty})</div></div>
     <div class="kpi-card"><div class="kpi-label">Total Keseluruhan</div><div class="kpi-val">${sumM+sumKO} JP</div><div class="kpi-sub">Dari ${st.totalSlots} slot</div></div>
     <div class="kpi-card"><div class="kpi-label">Slot Kosong</div><div class="kpi-val" style="color:${st.totalEmpty===0?'#166534':'#dc2626'}">${st.totalEmpty} JP</div><div class="kpi-sub">${st.totalEmpty===0?'✔ Terisi Semua':'Perlu diisi'}</div></div>
   `;
@@ -1853,21 +2015,60 @@ function renderMonitorPanel() {
     return `<tr><td><strong>${c}</strong></td><td>${m}</td><td>${ko}</td><td><strong>${m+ko}</strong></td><td>${tgt}</td><td class="${d===0?'diff-ok':(d>0?'diff-over':'diff-under')}">${d>0?'+'+d:d}</td></tr>`;
   }).join('');
   document.getElementById('subjectMonitorBody').innerHTML = MAPEL.map(mp => {
-    const act = st.actualMapel[mp.code]||0, tgt = mp.code==='KO'?MAX_KO_PER_CLASS*CLASSES.length:(st.targetMapel[mp.code]||0), d = act-tgt;
+    const act = st.actualMapel[mp.code]||0, tgt = mp.code==='KO'?tplKOTotal:(st.targetMapel[mp.code]||0), d = act-tgt;
     const perCls = CLASSES.map(c => ({c,v:st.actualMatrix[mp.code][c]||0})).filter(x=>x.v>0).map(x=>`${x.c}:${x.v}`).join(', ') || '-';
     return `<tr><td><strong>${mp.code}</strong></td><td class="left">${mp.name}</td><td><strong>${act}</strong></td><td>${tgt}</td><td class="${d===0?'diff-ok':(d>0?'diff-over':'diff-under')}">${d>0?'+'+d:d}</td><td class="left">${perCls}</td></tr>`;
   }).join('');
+
+  /* Render Monitor KO (Terisi Guru vs Kosong) */
+  const sumEl = document.getElementById('koMonitorSummaryText');
+  if (sumEl) sumEl.textContent = `Terisi: ${koDetail.totalAssigned} | Kosong: ${koDetail.totalEmpty}`;
+  const koClsBody = document.getElementById('koClassMonitorBody');
+  if (koClsBody) {
+    koClsBody.innerHTML = CLASSES.map(c => {
+      const cb = koDetail.byClass[c];
+      const tgt = koDetail.tplTargets[c] || 0;
+      const d = cb.total - tgt;
+      return `<tr>
+        <td><strong>${c}</strong></td>
+        <td>${cb.assigned}</td>
+        <td class="${cb.empty>0?'diff-under':'diff-ok'}">${cb.empty}</td>
+        <td>${tgt}</td>
+        <td class="${d===0?'diff-ok':(d>0?'diff-over':'diff-under')}">${d>0?'+'+d:d}</td>
+      </tr>`;
+    }).join('');
+  }
+  const koGuruBody = document.getElementById('koTeacherMonitorBody');
+  if (koGuruBody) {
+    koGuruBody.innerHTML = GURU.map(g => {
+      const tb = koDetail.byTeacher[g.code] || { count: 0, classes: new Set() };
+      const tpl = getTeacherTemplateKOTotal(g.code);
+      const clsList = Array.from(tb.classes).join(', ') || '-';
+      return `<tr>
+        <td><strong>${g.code}</strong></td>
+        <td class="left">${g.name}</td>
+        <td><strong>${tb.count}</strong></td>
+        <td>${tpl}</td>
+        <td class="left">${clsList}</td>
+      </tr>`;
+    }).join('');
+  }
 }
 function toggleMonitorPanel() {
-  const c = document.getElementById('monitorContent'), k = document.getElementById('monitorKPIs'), b = document.getElementById('btnToggleMonitor');
-  const h = c.style.display === 'none'; c.style.display = h ? 'grid' : 'none'; k.style.display = h ? 'grid' : 'none'; b.textContent = h ? 'Sembunyikan Monitor' : 'Tampilkan Monitor';
+  const c = document.getElementById('monitorContent'), k = document.getElementById('monitorKPIs'), koM = document.getElementById('koMonitorContent'), b = document.getElementById('btnToggleMonitor');
+  const h = c.style.display === 'none';
+  c.style.display = h ? 'grid' : 'none';
+  k.style.display = h ? 'grid' : 'none';
+  if (koM) koM.style.display = h ? 'grid' : 'none';
+  b.textContent = h ? 'Sembunyikan Monitor' : 'Tampilkan Monitor';
 }
 function openMonitorModal() {
   const st = getMonitorStats();
+  const tplKOTotal = Object.values(getTemplateKOTargetsByClass()).reduce((a,b)=>a+b,0);
   const rows = MAPEL.map(mp => {
     let sum = 0;
     const cells = CLASSES.map(c => { const v = st.actualMatrix[mp.code][c]||0; sum += v; return `<td>${v||'-'}</td>`; }).join('');
-    return `<tr><td><strong>${mp.code}</strong></td><td class="left">${mp.name}</td>${cells}<td><strong>${sum}</strong></td><td>${mp.code==='KO'?MAX_KO_PER_CLASS*CLASSES.length:(st.targetMapel[mp.code]||0)}</td></tr>`;
+    return `<tr><td><strong>${mp.code}</strong></td><td class="left">${mp.name}</td>${cells}<td><strong>${sum}</strong></td><td>${mp.code==='KO'?tplKOTotal:(st.targetMapel[mp.code]||0)}</td></tr>`;
   }).join('');
   document.getElementById('monitorMatrixBody').innerHTML = rows + `<tr style="background:#e2e8f0;"><td colspan="2"><strong>TOTAL</strong></td>${CLASSES.map(c=>`<td><strong>${st.actualClassMapel[c]+st.actualClassKO[c]}</strong></td>`).join('')}<td><strong>${CLASSES.reduce((a,c)=>a+st.actualClassMapel[c]+st.actualClassKO[c],0)}</strong></td><td>-</td></tr>`;
   document.getElementById('monitorModal').style.display = 'flex';
@@ -1979,10 +2180,21 @@ function renderSchedule() {
   balBadge.className = imbalancedTeachers ? 'badge badge-warn' : 'badge badge-ok';
   balBadge.textContent = imbalancedTeachers ? `⚖️ ${imbalancedTeachers} guru dev > 1` : '⚖️ Rata JP/5: Hampir Rata';
 
-  const koOver = Object.values(getKOStatsByClass()).filter(v => v > MAX_KO_PER_CLASS).length;
+  /* Badge KO Dinamis (tanpa hard-cap 4) */
+  const koDetail = getKODetailStats(scheduleData);
+  let koDiffClasses = 0;
+  CLASSES.forEach(c => {
+    if ((koDetail.byClass[c]?.total || 0) !== (koDetail.tplTargets[c] || 0)) koDiffClasses++;
+  });
   const koBadge = document.getElementById('koQuotaBadge');
-  koBadge.className = koOver ? 'badge badge-warn' : 'badge badge-ok';
-  koBadge.textContent = koOver ? `⚠ ${koOver} kelas KO > ${MAX_KO_PER_CLASS}` : `✔ KO ≤ ${MAX_KO_PER_CLASS} JP/kelas`;
+  koBadge.className = (koDiffClasses > 0 || koDetail.totalEmpty > 0) ? 'badge badge-warn' : 'badge badge-ok';
+  if (koDiffClasses > 0) {
+    koBadge.textContent = `⚠ ${koDiffClasses} kelas selisih vs Jadwal KO`;
+  } else if (koDetail.totalEmpty > 0) {
+    koBadge.textContent = `⚠ ${koDetail.totalEmpty} KO perlu assign guru`;
+  } else {
+    koBadge.textContent = '✔ KO Sesuai Jadwal';
+  }
 
   const overCap = Object.values(teacherDayTotals).filter(v => v > MAX_DAILY_TEACHER_JP).length;
   const capBadge = document.getElementById('dailyCapBadge');
@@ -2268,7 +2480,7 @@ function updatePairMapel(idx, newMapel) { TEACHING_LOAD[idx].mapel = newMapel; a
 function addGuruMapelPair() {
   const guru = document.getElementById('pairGuruSelect').value, mapel = document.getElementById('pairMapelSelect').value;
   const jp = Math.max(0, Math.min(12, parseInt(document.getElementById('pairDefaultJP').value, 10) || 0));
-  const ko = Math.max(0, Math.min(4, parseInt(document.getElementById('pairDefaultKO').value, 10) || 0));
+  const ko = Math.max(0, parseInt(document.getElementById('pairDefaultKO').value, 10) || 0);
   const kSel = document.getElementById('pairKelasSelect').value;
   let targetClasses = kSel === 'ALL_7' ? CLASSES.filter(c=>c.startsWith('VII ')) : kSel === 'ALL_8' ? CLASSES.filter(c=>c.startsWith('VIII ')) : kSel === 'ALL_9' ? CLASSES.filter(c=>c.startsWith('IX ')) : [kSel];
   let existing = TEACHING_LOAD.find(x => x.guru === guru && x.mapel === mapel);
@@ -2310,7 +2522,7 @@ function renderTemplateAddon() {
     koMapelGrandTotal += guruMapelTotal;
     const cells = CLASSES.map(c => {
       const v = Number(clsObj[c]) || 0;
-      return `<td><div class="step-box"><button type="button" class="step-btn" onclick="stepKOLoad('${g.code}','${c}',-1)">-</button><input type="number" min="0" max="4" class="step-inp ${v>0?'ko-val':''}" value="${v}" onchange="setKOLoad('${g.code}','${c}',this.value)"><button type="button" class="step-btn" onclick="stepKOLoad('${g.code}','${c}',1)">+</button></div></td>`;
+      return `<td><div class="step-box"><button type="button" class="step-btn" onclick="stepKOLoad('${g.code}','${c}',-1)">-</button><input type="number" min="0" max="12" class="step-inp ${v>0?'ko-val':''}" value="${v}" onchange="setKOLoad('${g.code}','${c}',this.value)"><button type="button" class="step-btn" onclick="stepKOLoad('${g.code}','${c}',1)">+</button></div></td>`;
     }).join('');
     return `<tr><td><strong>${g.code}</strong></td><td class="left">${g.name}</td><td><strong>${total}</strong></td><td><strong>${guruMapelTotal}</strong></td>${cells}<td><button type="button" class="btn-secondary" style="padding:2px 6px; font-size:10px;" onclick="clearTeacherKO('${g.code}')">Reset</button></td></tr>`;
   }).join('');
@@ -2337,7 +2549,7 @@ function addTeacherMapelRow() {
 function removeMapelRow(idx) { TEACHING_LOAD.splice(idx, 1); afterTplMutation('mapel'); }
 function stepKOLoad(gCode, cls, delta) { setKOLoad(gCode, cls, (Number(KO_QUOTA[gCode]?.[cls]) || 0) + delta); }
 function setKOLoad(gCode, cls, val) {
-  const n = Math.max(0, Math.min(4, parseInt(val, 10) || 0));
+  const n = Math.max(0, parseInt(val, 10) || 0);
   KO_QUOTA[gCode] = KO_QUOTA[gCode] || {};
   if (n === 0) delete KO_QUOTA[gCode][cls]; else KO_QUOTA[gCode][cls] = n;
   afterTplMutation('ko');
@@ -2400,7 +2612,7 @@ function handleExcelImport(event) {
           const guru = String(norm['KODE_GURU']||norm['GURU']||'').trim().toUpperCase();
           if (!VALID_GURU.has(guru)) return;
           const clsObj = {};
-          CLASSES.forEach(c => { const val = parseInt(norm[c] ?? norm[c.replace(' ','')] ?? 0, 10); if (!isNaN(val) && val > 0) clsObj[c] = Math.min(4, val); });
+          CLASSES.forEach(c => { const val = parseInt(norm[c] ?? norm[c.replace(' ','')] ?? 0, 10); if (!isNaN(val) && val > 0) clsObj[c] = val; });
           if (Object.keys(clsObj).length) { newKO[guru] = clsObj; importedKO++; }
         });
         if (Object.keys(newKO).length || koRows.length > 0) KO_QUOTA = newKO;
@@ -2462,7 +2674,6 @@ function renderKOTable() {
 }
 function addQuickKO() {
   const day=koQuickDay.value, jp=koQuickJP.value, cls=koQuickClass.value, guru=koQuickGuru.value;
-  if (!isKOSlot(scheduleData[day][jp][cls]) && (getKOStatsByClass()[cls]||0) >= MAX_KO_PER_CLASS) { showToast(`⚠️ ${cls} sudah 4 JP KO!`); return; }
   scheduleData[day][jp][cls] = guru ? `KO-${guru}` : 'KO';
   renderKOTable(); renderSchedule();
 }
