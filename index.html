@@ -44,6 +44,8 @@
   .btn-ko { background: #ca8a04; color: #fff; border-color: #a16207; }
   .btn-info { background: #0ea5e9; color: #fff; border-color: #0284c7; }
   .btn-stat { background: #334155; color: #fff; border-color: #1e293b; }
+  .btn-ai { background: linear-gradient(135deg, #4f46e5, #06b6d4); color: #fff; border-color: #4338ca; }
+  .btn-ai:hover { filter: brightness(1.06); }
   .btn-secondary { background: #fff; color: #1e293b; }
   .btn-secondary.active-mode { background: #dbeafe; border-color: #2563eb; color: #1e40af; }
 
@@ -56,6 +58,50 @@
   .badge-ok { background: #dcfce7; color: #166534; }
   .badge-err { background: #fee2e2; color: #991b1b; }
   .badge-warn { background: #fef3c7; color: #92400e; }
+
+  /* AI Agent Panel */
+  .ai-panel {
+    background: linear-gradient(180deg, #eef2ff 0%, #ffffff 100%);
+    border: 2px solid #4f46e5; border-radius: 10px; padding: 14px 16px;
+    margin-bottom: 14px; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.12);
+    display: none;
+  }
+  .ai-panel.open { display: block; }
+  .ai-header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 10px;
+  }
+  .ai-header h2 { margin: 0; font-size: 14px; color: #312e81; display: flex; align-items: center; gap: 8px; }
+  .ai-status-pill {
+    font-size: 10.5px; padding: 3px 9px; border-radius: 999px; font-weight: 700;
+    background: #e0e7ff; color: #3730a3;
+  }
+  .ai-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; }
+  @media (max-width: 1050px) { .ai-grid { grid-template-columns: 1fr; } }
+  .ai-box {
+    background: #fff; border: 1px solid #c7d2fe; border-radius: 8px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ai-issue-list { max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .ai-issue-item {
+    border: 1px solid #e2e8f0; border-left: 4px solid #ef4444; border-radius: 6px;
+    padding: 7px 9px; background: #f8fafc; display: flex; justify-content: space-between;
+    align-items: center; gap: 8px; font-size: 11px;
+  }
+  .ai-issue-item.warn { border-left-color: #f59e0b; }
+  .ai-log {
+    background: #0f172a; color: #e2e8f0; border-radius: 6px; padding: 9px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+    max-height: 170px; overflow-y: auto; white-space: pre-wrap; line-height: 1.45;
+  }
+  .ai-prompt-row { display: flex; gap: 6px; }
+  .ai-prompt-row input {
+    flex: 1; padding: 7px 10px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 12px;
+  }
+  .ai-plan-preview {
+    border: 1px dashed #6366f1; background: #f5f3ff; border-radius: 6px; padding: 8px;
+    font-size: 11px; max-height: 140px; overflow-y: auto; display: none;
+  }
 
   .unplaced-panel {
     background: #fffbeb; border: 2px solid #f59e0b; border-radius: 10px;
@@ -215,7 +261,7 @@
   @page { size: landscape; margin: 8mm; }
   @media print {
     body { padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .header-bar, .status-bar, .unplaced-panel, .monitor-panel, .tpl-addon-panel, .toast, .modal-backdrop { display: none !important; }
+    .header-bar, .status-bar, .ai-panel, .unplaced-panel, .monitor-panel, .tpl-addon-panel, .toast, .modal-backdrop { display: none !important; }
     .print-area { border: none; box-shadow: none; padding: 0; }
     .layout { grid-template-columns: 1fr 220px; gap: 6px; }
     table.jadwal { font-size: 8.5px; }
@@ -233,6 +279,7 @@
     <p><span class="sync-sekolah" contenteditable="true">MTsN 2 Batang Hari</span> • TA <span class="sync-ta" contenteditable="true">2026/2027</span> • Anti-Bentrok • Anti-Split Harian • Rata Harian (Mapel ÷ 5)</p>
   </div>
   <div class="controls">
+    <button class="btn-ai" onclick="toggleAIPanel()">🤖 Mode AI</button>
     <button class="btn-info" onclick="openSettingsModal()">⚙️ Identitas</button>
     <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelImport(event)">
     <button class="btn-import" onclick="document.getElementById('excelFileInput').click()">📤 Impor Excel</button>
@@ -278,6 +325,47 @@
     <div id="koQuotaBadge" class="badge badge-ok">✔ KO ≤ 4 JP/kelas</div>
     <div id="dailyCapBadge" class="badge badge-ok">✔ Semua guru ≤ 3 JP/hari</div>
     <div id="conflictBadge" class="badge badge-ok">✔ Belum ada bentrok</div>
+  </div>
+</div>
+
+<!-- MODE AI EKSEKUSI KENDALA -->
+<div class="ai-panel" id="aiAgentPanel">
+  <div class="ai-header">
+    <h2>
+      🤖 Mode AI Eksekusi Kendala (Online)
+      <span class="ai-status-pill" id="aiProviderBadge">Belum dikonfigurasi</span>
+    </h2>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+      <label style="font-size:11px; font-weight:700; display:flex; align-items:center; gap:4px; cursor:pointer;">
+        <input type="checkbox" id="aiAutoExecute" checked> Langsung Eksekusi
+      </label>
+      <button type="button" class="btn-ai" style="padding:5px 10px; font-size:11px;" onclick="aiResolveAllIssues()">⚡ Eksekusi Semua Kendala</button>
+      <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:11px;" onclick="undoAISnapshot()">↩️ Undo AI</button>
+      <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:11px;" onclick="openAIConfigModal()">🔑 API AI</button>
+      <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:11px;" onclick="toggleAIPanel()">Tutup</button>
+    </div>
+  </div>
+  <div class="ai-grid">
+    <div class="ai-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong style="font-size:12px; color:#1e293b;">📋 Daftar Kendala Terdeteksi</strong>
+        <button type="button" class="btn-secondary" style="padding:3px 8px; font-size:10.5px;" onclick="refreshAIIssues()">🔄 Segarkan</button>
+      </div>
+      <div class="ai-issue-list" id="aiIssueList"></div>
+    </div>
+    <div class="ai-box">
+      <strong style="font-size:12px; color:#1e293b;">💬 Perintah Bebas ke AI (Eksekusi ke Jadwal)</strong>
+      <div class="ai-prompt-row">
+        <input type="text" id="aiCustomPrompt" placeholder="Contoh: Pindahkan bentrok guru FZ di SENIN dan ratakan KO kelas VII A..." onkeydown="if(event.key==='Enter') aiResolveCustomPrompt()">
+        <button type="button" class="btn-ai" style="padding:6px 12px; font-size:11px;" onclick="aiResolveCustomPrompt()">Kirim</button>
+      </div>
+      <div class="ai-plan-preview" id="aiPlanPreview"></div>
+      <div style="display:flex; gap:6px; justify-content:flex-end;" id="aiPlanActions" hidden>
+        <button type="button" class="btn-primary" style="padding:4px 10px; font-size:11px;" onclick="applyPendingAIPlan()">✅ Terapkan Rencana AI</button>
+        <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:11px;" onclick="discardPendingAIPlan()">✖ Buang</button>
+      </div>
+      <div class="ai-log" id="aiLog">Siap. Klik "Eksekusi AI" pada kendala atau kirim perintah bebas.</div>
+    </div>
   </div>
 </div>
 
@@ -544,12 +632,38 @@
 <div id="teacherPrintArea"></div>
 <div class="toast" id="toastMsg"></div>
 
+<!-- MODAL KONFIGURASI AI -->
+<div class="modal-backdrop" id="aiConfigModal">
+  <div class="modal">
+    <h3>🔑 Konfigurasi Mode AI Online</h3>
+    <label>Penyedia AI</label>
+    <select id="aiProvider" onchange="onAIProviderChange()">
+      <option value="gemini">Google Gemini API (Online)</option>
+      <option value="openai">OpenAI-Compatible API (Endpoint Kustom)</option>
+    </select>
+    <label>Model</label>
+    <input type="text" id="aiModel" value="gemini-2.5-flash" placeholder="gemini-2.5-flash atau gpt-4o-mini">
+    <label id="aiEndpointLabel" style="display:none;">Endpoint Chat Completions</label>
+    <input type="text" id="aiEndpoint" value="https://api.openai.com/v1/chat/completions" style="display:none;">
+    <label>API Key</label>
+    <input type="password" id="aiApiKey" placeholder="Tempelkan API Key Anda">
+    <div style="font-size:10.5px; color:#64748b; margin-top:6px;">
+      Disimpan lokal di browser (<code>localStorage</code>). Tidak ikut tersimpan di Backup JSON jadwal.
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeAIConfigModal()">Batal</button>
+      <button class="btn-primary" onclick="saveAIConfig()">Simpan</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="auditModal">
   <div class="modal modal-lg">
     <h3>🩺 Hasil Audit Otomatis Jadwal</h3>
     <div id="auditSummary" style="font-weight:700; font-size:13px;"></div>
     <div class="modal-scroll" style="padding:10px;"><ul class="audit-list" id="auditList"></ul></div>
     <div class="modal-actions" style="justify-content:space-between;">
+      <button class="btn-ai" onclick="closeAuditModal(); toggleAIPanel(true); aiResolveAllIssues();">🤖 Eksekusi Semua dengan AI</button>
       <button class="btn-fix" onclick="closeAuditModal(); autoFixConflicts();">🛠️ Jalankan Koreksi Bentrok</button>
       <button class="btn-secondary" onclick="closeAuditModal()">Tutup</button>
     </div>
@@ -660,6 +774,7 @@
 
 <script>
 const STORAGE_KEY = 'jadwal_mtsn2_draft_v9_no_same_day_split';
+const AI_CONFIG_KEY = 'jadwal_mtsn2_ai_config_v1';
 const DAYS = ['SENIN','SELASA','RABU','KAMIS','JUMAT'];
 const MAX_DAILY_TEACHER_JP = 3;
 const MAX_KO_PER_CLASS = 4;
@@ -778,6 +893,302 @@ let activeHighlight = "", editingSlot = null, swapMode = false, firstSwapSlot = 
 let selectedUnplacedItem = null;
 let activeTplTab = 'mapel';
 
+/* ================== AI AGENT STATE & HELPERS ================== */
+let aiUndoStack = [];
+let pendingAIPlan = null;
+let currentAIIssues = [];
+
+function getAIConfig() {
+  try {
+    return Object.assign({
+      provider: 'gemini',
+      model: 'gemini-2.5-flash',
+      endpoint: 'https://api.openai.com/v1/chat/completions',
+      apiKey: ''
+    }, JSON.parse(localStorage.getItem(AI_CONFIG_KEY) || '{}'));
+  } catch (_) {
+    return { provider: 'gemini', model: 'gemini-2.5-flash', endpoint: 'https://api.openai.com/v1/chat/completions', apiKey: '' };
+  }
+}
+function updateAIBadge() {
+  const cfg = getAIConfig();
+  const el = document.getElementById('aiProviderBadge');
+  if (!el) return;
+  if (!cfg.apiKey) {
+    el.textContent = `${cfg.provider.toUpperCase()} • API Key belum diisi`;
+    el.style.background = '#fef3c7'; el.style.color = '#92400e';
+  } else {
+    el.textContent = `${cfg.provider.toUpperCase()} • ${cfg.model} (Online)`;
+    el.style.background = '#dcfce7'; el.style.color = '#166534';
+  }
+}
+function toggleAIPanel(forceOpen = null) {
+  const panel = document.getElementById('aiAgentPanel');
+  const open = forceOpen !== null ? forceOpen : !panel.classList.contains('open');
+  panel.classList.toggle('open', open);
+  if (open) { updateAIBadge(); refreshAIIssues(); }
+}
+function openAIConfigModal() {
+  const cfg = getAIConfig();
+  document.getElementById('aiProvider').value = cfg.provider;
+  document.getElementById('aiModel').value = cfg.model;
+  document.getElementById('aiEndpoint').value = cfg.endpoint;
+  document.getElementById('aiApiKey').value = cfg.apiKey;
+  onAIProviderChange();
+  document.getElementById('aiConfigModal').style.display = 'flex';
+}
+function closeAIConfigModal() { document.getElementById('aiConfigModal').style.display = 'none'; }
+function onAIProviderChange() {
+  const p = document.getElementById('aiProvider').value;
+  const isOpenAI = p === 'openai';
+  document.getElementById('aiEndpointLabel').style.display = isOpenAI ? 'block' : 'none';
+  document.getElementById('aiEndpoint').style.display = isOpenAI ? 'block' : 'none';
+  const modelInp = document.getElementById('aiModel');
+  if (isOpenAI && modelInp.value.startsWith('gemini')) modelInp.value = 'gpt-4o-mini';
+  if (!isOpenAI && !modelInp.value.startsWith('gemini')) modelInp.value = 'gemini-2.5-flash';
+}
+function saveAIConfig() {
+  const cfg = {
+    provider: document.getElementById('aiProvider').value,
+    model: document.getElementById('aiModel').value.trim() || 'gemini-2.5-flash',
+    endpoint: document.getElementById('aiEndpoint').value.trim() || 'https://api.openai.com/v1/chat/completions',
+    apiKey: document.getElementById('aiApiKey').value.trim()
+  };
+  localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(cfg));
+  closeAIConfigModal();
+  updateAIBadge();
+  showToast('🔑 Konfigurasi AI tersimpan.');
+}
+function appendAILog(msg) {
+  const el = document.getElementById('aiLog');
+  if (!el) return;
+  const ts = new Date().toLocaleTimeString('id-ID');
+  el.textContent += `\n[${ts}] ${msg}`;
+  el.scrollTop = el.scrollHeight;
+}
+function pushAIUndoSnapshot() {
+  aiUndoStack.push(JSON.stringify({ scheduleData, TEACHING_LOAD, KO_QUOTA }));
+  if (aiUndoStack.length > 10) aiUndoStack.shift();
+}
+function undoAISnapshot() {
+  const prev = aiUndoStack.pop();
+  if (!prev) { showToast('ℹ️ Tidak ada riwayat AI untuk di-undo.'); return; }
+  const p = JSON.parse(prev);
+  scheduleData = p.scheduleData;
+  TEACHING_LOAD = p.TEACHING_LOAD;
+  KO_QUOTA = p.KO_QUOTA;
+  renderSchedule(); renderTemplateAddon(); refreshAIIssues();
+  appendAILog('↩️ Undo berhasil: jadwal dikembalikan ke snapshot sebelum AI.');
+}
+function refreshAIIssues() {
+  const auditIssues = runAudit().map((text, i) => ({ id: `audit_${i}`, severity: 'err', text }));
+  const queueIssues = computeUnplacedQueue().map((q, i) => ({
+    id: `queue_${i}`, severity: 'warn',
+    text: `Antrean ${q.cls} ${q.val} (${q.mName}) kurang ${q.missing} JP.`
+  }));
+  currentAIIssues = [...auditIssues, ...queueIssues];
+  const listEl = document.getElementById('aiIssueList');
+  if (!listEl) return;
+  if (!currentAIIssues.length) {
+    listEl.innerHTML = `<div style="color:#166534; font-weight:700; padding:8px;">✅ Tidak ada kendala aktif.</div>`;
+    return;
+  }
+  listEl.innerHTML = currentAIIssues.map((it, idx) => `
+    <div class="ai-issue-item ${it.severity}">
+      <span>${it.text}</span>
+      <button type="button" class="btn-ai" style="padding:3px 8px; font-size:10px; white-space:nowrap;" onclick="aiResolveSingleIssue(${idx})">Eksekusi AI</button>
+    </div>
+  `).join('');
+}
+
+async function callOnlineAIForPlan(focusPrompt, issuesSubset) {
+  const cfg = getAIConfig();
+  if (!cfg.apiKey) {
+    openAIConfigModal();
+    throw new Error('API Key AI belum diisi.');
+  }
+
+  const validDays = SCHEDULE_STRUCTURE.map(d => d.day);
+  const jpByDay = Object.fromEntries(
+    SCHEDULE_STRUCTURE.map(d => [d.day, d.rows.filter(r => !r.activity).map(r => r.jp)])
+  );
+
+  const systemInstruction = [
+    'Anda adalah AI Scheduler untuk jadwal MTsN 2 Batang Hari.',
+    'Tugas Anda: menghasilkan rencana eksekusi perbaikan jadwal dalam format JSON valid SAJA (tanpa markdown fence).',
+    'Skema JSON: {"summary":"string","actions":[...]}',
+    'Jenis action yang didukung:',
+    '1. {"type":"move_slot","from":{"day":"SENIN","jp":"1","cls":"VII A"},"to":{"day":"SELASA","jp":"2","cls":"VII A"}}',
+    '2. {"type":"set_slot","day":"SENIN","jp":"1","cls":"VII A","value":"07-FZ"}',
+    '3. {"type":"clear_slot","day":"SENIN","jp":"1","cls":"VII A"}',
+    '4. {"type":"adjust_ko","guru":"FZ","cls":"VII A","value":1}',
+    '5. {"type":"run_local_action","action":"autoFixConflicts|balanceTeachersToFiveDays|alignKOToTeachers|tryAutoPlaceUnplaced|autoGenerateSchedule"}',
+    'Gunakan hanya kode guru valid, kode mapel valid, hari valid, JP valid sesuai hari, dan kelas valid.'
+  ].join('\n');
+
+  const compactPayload = {
+    focus: focusPrompt,
+    issues: issuesSubset.slice(0, 25),
+    validTeachers: GURU.map(g => g.code),
+    validMapel: MAPEL.map(m => m.code),
+    classes: CLASSES,
+    days: validDays,
+    jpByDay,
+    koQuota: KO_QUOTA
+  };
+
+  let rawText = '';
+  if (cfg.provider === 'gemini') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: JSON.stringify(compactPayload) }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+      })
+    });
+    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
+    const data = await res.json();
+    rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  } else {
+    const res = await fetch(cfg.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.apiKey}`
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemInstruction },
+          { role: 'user', content: JSON.stringify(compactPayload) }
+        ]
+      })
+    });
+    if (!res.ok) throw new Error(`OpenAI-compatible HTTP ${res.status}: ${await res.text()}`);
+    const data = await res.json();
+    rawText = data?.choices?.[0]?.message?.content || '';
+  }
+
+  const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const parsed = JSON.parse(cleaned);
+  if (!parsed || !Array.isArray(parsed.actions)) throw new Error('Respons AI tidak memuat array actions.');
+  return parsed;
+}
+
+function executeAIActions(plan) {
+  pushAIUndoSnapshot();
+  let applied = 0, skipped = 0;
+  const validDayJP = new Map();
+  SCHEDULE_STRUCTURE.forEach(d => d.rows.forEach(r => { if (!r.activity) validDayJP.set(`${d.day}|${r.jp}`, true); }));
+
+  for (const act of plan.actions) {
+    if (!act || typeof act !== 'object') { skipped++; continue; }
+    if (act.type === 'run_local_action') {
+      if (act.action === 'autoFixConflicts') { autoFixConflicts(); applied++; }
+      else if (act.action === 'balanceTeachersToFiveDays') { balanceTeachersToFiveDays(); applied++; }
+      else if (act.action === 'alignKOToTeachers') { alignKOToTeachers(); applied++; }
+      else if (act.action === 'tryAutoPlaceUnplaced') { tryAutoPlaceUnplaced(); applied++; }
+      else if (act.action === 'autoGenerateSchedule') { autoGenerateSchedule(false); applied++; }
+      else skipped++;
+    } else if (act.type === 'move_slot') {
+      const f = act.from, t = act.to;
+      if (f && t && validDayJP.has(`${f.day}|${f.jp}`) && validDayJP.has(`${t.day}|${t.jp}`) && CLASSES.includes(f.cls) && CLASSES.includes(t.cls)) {
+        const v1 = scheduleData[f.day][f.jp][f.cls];
+        const v2 = scheduleData[t.day][t.jp][t.cls];
+        scheduleData[t.day][t.jp][t.cls] = v1;
+        scheduleData[f.day][f.jp][f.cls] = v2;
+        applied++;
+      } else skipped++;
+    } else if (act.type === 'set_slot') {
+      const val = String(act.value || '').trim();
+      const g = extractTeacherCode(val);
+      const m = isKOSlot(val) ? 'KO' : extractMapelCode(val);
+      if (validDayJP.has(`${act.day}|${act.jp}`) && CLASSES.includes(act.cls) && VALID_MAPEL.has(m) && (!g || VALID_GURU.has(g))) {
+        scheduleData[act.day][act.jp][act.cls] = val;
+        applied++;
+      } else skipped++;
+    } else if (act.type === 'clear_slot') {
+      if (validDayJP.has(`${act.day}|${act.jp}`) && CLASSES.includes(act.cls)) {
+        scheduleData[act.day][act.jp][act.cls] = '';
+        applied++;
+      } else skipped++;
+    } else if (act.type === 'adjust_ko') {
+      const n = Math.max(0, Math.min(4, parseInt(act.value, 10) || 0));
+      if (VALID_GURU.has(act.guru) && CLASSES.includes(act.cls)) {
+        KO_QUOTA[act.guru] = KO_QUOTA[act.guru] || {};
+        if (n === 0) delete KO_QUOTA[act.guru][act.cls]; else KO_QUOTA[act.guru][act.cls] = n;
+        applied++;
+      } else skipped++;
+    } else {
+      skipped++;
+    }
+  }
+  renderSchedule();
+  renderTemplateAddon();
+  refreshAIIssues();
+  appendAILog(`✅ Eksekusi selesai: ${applied} aksi diterapkan, ${skipped} dilewati. Ringkasan: ${plan.summary || '-'}`);
+  showToast(`🤖 AI mengeksekusi ${applied} aksi.`);
+}
+
+function showPendingAIPlan(plan) {
+  pendingAIPlan = plan;
+  const box = document.getElementById('aiPlanPreview');
+  const actBar = document.getElementById('aiPlanActions');
+  box.style.display = 'block';
+  actBar.hidden = false;
+  box.innerHTML = `<strong>Ringkasan:</strong> ${plan.summary || '-'}<br><pre style="margin:4px 0 0; white-space:pre-wrap;">${JSON.stringify(plan.actions, null, 2)}</pre>`;
+}
+function applyPendingAIPlan() {
+  if (!pendingAIPlan) return;
+  const plan = pendingAIPlan;
+  discardPendingAIPlan();
+  executeAIActions(plan);
+}
+function discardPendingAIPlan() {
+  pendingAIPlan = null;
+  document.getElementById('aiPlanPreview').style.display = 'none';
+  document.getElementById('aiPlanActions').hidden = true;
+}
+
+async function runAIWorkflow(promptText, issuesSubset) {
+  appendAILog(`⏳ Menghubungi AI online untuk: ${promptText}`);
+  try {
+    const plan = await callOnlineAIForPlan(promptText, issuesSubset);
+    if (document.getElementById('aiAutoExecute')?.checked) {
+      executeAIActions(plan);
+    } else {
+      showPendingAIPlan(plan);
+      appendAILog('📝 Rencana AI siap ditinjau. Klik "Terapkan Rencana AI".');
+    }
+  } catch (err) {
+    appendAILog(`❌ Gagal: ${err.message}`);
+    showToast(`❌ AI Error: ${err.message}`);
+  }
+}
+function aiResolveSingleIssue(idx) {
+  const issue = currentAIIssues[idx];
+  if (!issue) return;
+  runAIWorkflow(`Selesaikan kendala berikut: ${issue.text}`, [issue]);
+}
+function aiResolveAllIssues() {
+  refreshAIIssues();
+  if (!currentAIIssues.length) { showToast('✅ Tidak ada kendala untuk dieksekusi.'); return; }
+  runAIWorkflow('Selesaikan seluruh kendala jadwal (bentrok, split mapel, KO, dan antrean JP).', currentAIIssues);
+}
+function aiResolveCustomPrompt() {
+  const inp = document.getElementById('aiCustomPrompt');
+  const q = (inp.value || '').trim();
+  if (!q) return;
+  refreshAIIssues();
+  runAIWorkflow(q, currentAIIssues);
+}
+
+/* ================== KODE ASLI APLIKASI ================== */
 function extractTeacherCode(val) {
   if (!val || typeof val !== 'string') return '';
   return val.includes('-') ? (val.split('-')[1] || '') : '';
@@ -977,7 +1388,6 @@ function relocateDisplacedMapel(targetData, cls, displacedVal, busy, excludeSlot
   const mCode = extractMapelCode(displacedVal);
   if (!gCode) return false;
 
-  // Prioritas 1: hari lain yang belum memiliki mapel ini di kelas tersebut
   for (const d of SCHEDULE_STRUCTURE) {
     if (d.day === excludeSlot.day) continue;
     if (mCode && hasMapelOnDay(targetData, d.day, cls, mCode)) continue;
@@ -993,7 +1403,6 @@ function relocateDisplacedMapel(targetData, cls, displacedVal, busy, excludeSlot
     }
   }
 
-  // Prioritas 2: hari lain mana pun yang bebas bentrok
   for (const d of SCHEDULE_STRUCTURE) {
     if (d.day === excludeSlot.day) continue;
     for (const sess of getContinuousSessions(d)) {
@@ -1080,7 +1489,6 @@ function reconcileScheduleTotals(targetData, busy, allSlots) {
 
       for (const blk of splitHoursIntoBlocks(missing)) {
         let placedBlk = false;
-        // Utamakan hari yang belum memiliki mapel ini
         for (const d of SCHEDULE_STRUCTURE) {
           if (hasMapelOnDay(targetData, d.day, cls, item.mapel)) continue;
           for (const sess of getContinuousSessions(d)) {
@@ -1237,7 +1645,6 @@ function balanceTeachersToFiveDays() {
           if (movedBlock) break;
         }
         if (!movedBlock) continue;
-        // Jangan pindahkan ke hari tujuan jika mapel yang sama sudah ada di hari tersebut
         if (movedBlock.mapel && hasMapelOnDay(scheduleData, dstDay, c, movedBlock.mapel)) continue;
 
         let placed = false;
@@ -1401,12 +1808,11 @@ function runAudit() {
     CLASSES.forEach(c => { const g = extractTeacherCode(scheduleData[d.day][r.jp][c]); if (g) { seen[g] = seen[g] || []; seen[g].push(c); } });
     Object.entries(seen).forEach(([g, list]) => { if (list.length > 1) issues.push(`Bentrok guru ${g} pada ${d.day} JP ${r.jp} di ${list.join(', ')}.`); });
   }));
-  // Cek split mapel di hari & kelas yang sama
   SCHEDULE_STRUCTURE.forEach(d => {
     const sessions = getContinuousSessions(d);
     CLASSES.forEach(c => {
       const seenMapelSegments = {};
-      sessions.forEach((sess, sIdx) => {
+      sessions.forEach((sess) => {
         let i = 0;
         while (i < sess.length) {
           const m = extractMapelCode(scheduleData[d.day][sess[i]][c]);
@@ -1594,6 +2000,7 @@ function renderSchedule() {
 
   renderUnplacedPanel();
   renderMonitorPanel();
+  if (document.getElementById('aiAgentPanel')?.classList.contains('open')) refreshAIIssues();
   saveDraftToLocal();
 }
 
@@ -1628,7 +2035,6 @@ function runSingleGenerationAttempt() {
     });
 
     let placed = false;
-    // Pass 1: wajib hari yang belum memiliki mapel ini di kelas yang sama
     for (const d of orderedDays) {
       if (hasMapelOnDay(temp, d.day, t.cls, t.mapel)) continue;
       for (const sess of getContinuousSessions(d)) {
@@ -1646,7 +2052,6 @@ function runSingleGenerationAttempt() {
     if (!placed) unplacedBlocks.push(t);
   });
 
-  // Pass 2: coba sub-blok >= 2 JP di hari yang belum punya mapel ini; jika tetap gagal baru fallback
   let remainingUnplaced = 0, splitPenalty = 0;
   unplacedBlocks.forEach(t => {
     const subBlocks = t.block >= 3 ? [2, t.block - 2] : [t.block];
@@ -2136,6 +2541,7 @@ renderLegends();
 if (!loadDraftFromLocal()) autoGenerateSchedule(false);
 else renderSchedule();
 renderTemplateAddon();
+updateAIBadge();
 </script>
 </body>
 </html>
